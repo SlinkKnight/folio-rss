@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "folio-rss",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-30",
+  "build": {
+    "command": "npm run bundle"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Folio — Edição Pessoal RSS",
+  "short_name": "Folio",
+  "description": "Seu jornal pessoal com fontes RSS definidas por você e algoritmo de relevância por perfil.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F4EE",
+  "theme_color": "#F6F4EE",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

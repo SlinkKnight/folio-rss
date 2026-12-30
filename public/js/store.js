@@ -1,0 +1,308 @@
+// Multi-user local store (zero backend, 100% private on device)
+
+const STORAGE_KEY = "folio_rss_state_v1";
+const CACHE_KEY = "folio_rss_feed_cache_v1";
+
+export const DEFAULT_SOURCES_MAIN = [
+  {
+    id: "src-g1",
+    name: "G1",
+    url: "https://g1.globo.com/rss/g1/",
+    category: "Brasil",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-agencia-brasil",
+    name: "Agência Brasil",
+    url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml",
+    category: "Brasil",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-bbc-br",
+    name: "BBC News Brasil",
+    url: "https://feeds.bbci.co.uk/portuguese/rss.xml",
+    category: "Brasil",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-infomoney",
+    name: "InfoMoney",
+    url: "https://www.infomoney.com.br/feed/",
+    category: "Economia",
+    weight: 2,
+    enabled: true,
+  },
+  {
+    id: "src-tecnoblog",
+    name: "Tecnoblog",
+    url: "https://tecnoblog.net/feed/",
+    category: "Tecnologia",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-hn",
+    name: "Hacker News",
+    url: "https://hnrss.org/frontpage",
+    category: "Tecnologia",
+    weight: 2,
+    enabled: true,
+  },
+  {
+    id: "src-verge",
+    name: "The Verge",
+    url: "https://www.theverge.com/rss/index.xml",
+    category: "Tecnologia",
+    weight: 2,
+    enabled: true,
+  },
+  {
+    id: "src-bbc-world",
+    name: "BBC World",
+    url: "https://feeds.bbci.co.uk/news/world/rss.xml",
+    category: "Mundo",
+    weight: 2,
+    enabled: true,
+  },
+  {
+    id: "src-guardian",
+    name: "The Guardian",
+    url: "https://www.theguardian.com/world/rss",
+    category: "Mundo",
+    weight: 2,
+    enabled: true,
+  },
+];
+
+export const DEFAULT_SOURCES_TECH = [
+  {
+    id: "src-t-tecnoblog",
+    name: "Tecnoblog",
+    url: "https://tecnoblog.net/feed/",
+    category: "Tecnologia",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-t-hn",
+    name: "Hacker News",
+    url: "https://hnrss.org/frontpage",
+    category: "Engenharia",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-t-ars",
+    name: "Ars Technica",
+    url: "https://feeds.arstechnica.com/arstechnica/index",
+    category: "Tecnologia",
+    weight: 3,
+    enabled: true,
+  },
+  {
+    id: "src-t-verge",
+    name: "The Verge",
+    url: "https://www.theverge.com/rss/index.xml",
+    category: "Tecnologia",
+    weight: 2,
+    enabled: true,
+  },
+  {
+    id: "src-t-mit",
+    name: "MIT Tech Review",
+    url: "https://www.technologyreview.com/feed/",
+    category: "Ciência & IA",
+    weight: 3,
+    enabled: true,
+  },
+];
+
+export function makeInitials(name) {
+  const parts = String(name || "U").trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export function createProfile(name, sources = [], boostKeywords = []) {
+  return {
+    id: `prof-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: name.trim() || "Novo Perfil",
+    initials: makeInitials(name),
+    sources: structuredClone(sources),
+    boostKeywords: [...boostKeywords],
+    muteKeywords: [],
+    tuning: {
+      corroboration: 1.0,
+      recency: 1.0,
+      personalization: 1.0,
+      halfLifeHours: 14,
+    },
+    affinities: {},
+    readIds: [],
+    savedItems: [],
+    feedback: {},
+  };
+}
+
+function createInitialState() {
+  const mainProfile = createProfile(
+    "Principal",
+    DEFAULT_SOURCES_MAIN,
+    ["inteligência artificial", "economia", "brasil"],
+  );
+  mainProfile.id = "prof-principal";
+
+  const techProfile = createProfile(
+    "Tech & IA",
+    DEFAULT_SOURCES_TECH,
+    ["ai", "ia", "open source", "linux", "segurança", "chip"],
+  );
+  techProfile.id = "prof-tech";
+
+  return {
+    version: 1,
+    activeProfileId: mainProfile.id,
+    settings: {
+      theme: "paper-white",
+      einkMode: false,
+      hideRead: false,
+      fontSize: "normal",
+    },
+    profiles: [mainProfile, techProfile],
+  };
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const initial = createInitialState();
+      saveState(initial);
+      return initial;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
+      const initial = createInitialState();
+      saveState(initial);
+      return initial;
+    }
+    return parsed;
+  } catch {
+    return createInitialState();
+  }
+}
+
+export function saveState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    console.warn("Falha ao salvar estado local:", err);
+  }
+}
+
+export function getActiveProfile(state) {
+  return (
+    state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0]
+  );
+}
+
+export function loadFeedCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) || {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveFeedCache(cache) {
+  try {
+    // Keep cache compact (max 35 feeds, max 35 items each)
+    const entries = Object.entries(cache).slice(-35);
+    const trimmed = {};
+    for (const [url, data] of entries) {
+      trimmed[url] = {
+        ...data,
+        items: Array.isArray(data.items) ? data.items.slice(0, 35) : [],
+      };
+    }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore quota errors on cache
+  }
+}
+
+export function updateProfileAffinities(profile, tokens, delta) {
+  if (!profile.affinities) profile.affinities = {};
+  for (const token of tokens) {
+    if (!token || token.length < 3) continue;
+    const prev = profile.affinities[token] || 0;
+    const next = Math.max(-12, Math.min(18, prev + delta));
+    if (Math.abs(next) < 0.05) {
+      delete profile.affinities[token];
+    } else {
+      profile.affinities[token] = Number(next.toFixed(2));
+    }
+  }
+  // Cap to top 280 strongest affinity tokens
+  const keys = Object.keys(profile.affinities);
+  if (keys.length > 280) {
+    const sorted = keys.sort(
+      (a, b) => Math.abs(profile.affinities[b]) - Math.abs(profile.affinities[a]),
+    );
+    const kept = {};
+    for (const k of sorted.slice(0, 240)) {
+      kept[k] = profile.affinities[k];
+    }
+    profile.affinities = kept;
+  }
+}
+
+export function markItemRead(profile, itemId, tokens = []) {
+  if (!profile.readIds.includes(itemId)) {
+    profile.readIds.push(itemId);
+    if (profile.readIds.length > 800) {
+      profile.readIds = profile.readIds.slice(-650);
+    }
+    // Gentle positive affinity signal on reading
+    updateProfileAffinities(profile, tokens.slice(0, 8), 0.7);
+  }
+}
+
+export function toggleSaveItem(profile, item, tokens = []) {
+  const idx = profile.savedItems.findIndex((s) => s.id === item.id);
+  if (idx >= 0) {
+    profile.savedItems.splice(idx, 1);
+    return false;
+  }
+  profile.savedItems.unshift({
+    id: item.id,
+    title: item.title,
+    link: item.link,
+    summary: item.summary,
+    sourceName: item.sourceName,
+    category: item.category,
+    publishedAt: item.publishedAt,
+    savedAt: new Date().toISOString(),
+  });
+  updateProfileAffinities(profile, tokens.slice(0, 10), 1.6);
+  return true;
+}
+
+export function setItemFeedback(profile, itemId, direction, tokens = []) {
+  const prev = profile.feedback[itemId];
+  if (prev === direction) {
+    delete profile.feedback[itemId];
+    updateProfileAffinities(profile, tokens.slice(0, 10), direction === "up" ? -2.2 : 2.2);
+    return null;
+  }
+  profile.feedback[itemId] = direction;
+  const delta = direction === "up" ? 2.5 : -2.8;
+  updateProfileAffinities(profile, tokens.slice(0, 10), delta);
+  return direction;
+}
