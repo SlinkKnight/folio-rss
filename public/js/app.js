@@ -166,7 +166,7 @@ function switchTab(tab) {
   }
   els.editionControls.classList.toggle("is-hidden", tab !== "edition");
 
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-btn, .desktop-nav-btn").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.tab === tab);
   });
 
@@ -255,11 +255,41 @@ async function refreshFeeds(forceRefresh = false) {
     setStatus("");
     if (forceRefresh) showToast(`Atualizado (${okCount} fontes)`);
   } catch {
+    // Fallback to individual GET /api/rss requests in case POST is blocked
+    try {
+      const settled = await Promise.all(
+        activeSources.map(async (src) => {
+          const r = await fetch(
+            `/api/rss?url=${encodeURIComponent(src.url)}${forceRefresh ? "&refresh=1" : ""}`,
+          );
+          if (!r.ok) return null;
+          return r.json();
+        }),
+      );
+      let okCount = 0;
+      for (const item of settled) {
+        if (item && item.ok && item.feed) {
+          okCount++;
+          feedCache[item.url] = {
+            fetchedAt: new Date().toISOString(),
+            title: item.feed.title,
+            items: item.feed.items || [],
+          };
+        }
+      }
+      if (okCount > 0) {
+        saveFeedCache(feedCache);
+        recomputeRanking();
+        renderFeed();
+        setStatus("");
+        if (forceRefresh) showToast(`Atualizado (${okCount} fontes)`);
+        return;
+      }
+    } catch {
+      // Ignore fallback error and use cached items silently
+    }
     recomputeRanking();
     renderFeed();
-    if (rankedClusters.length === 0) {
-      setStatus("Sem conexão no momento.");
-    }
   } finally {
     isLoading = false;
     els.refreshIcon.classList.remove("is-spinning");
@@ -346,43 +376,45 @@ function renderFeed() {
 
       if (idx === 0 && !q) {
         return `
-          <article class="lead-story ${isRead ? "is-read" : ""}" data-cluster-id="${escapeHtml(cluster.id)}">
-            <div class="story-meta">
-              <span class="source-label">${escapeHtml(lead.sourceName)}</span>
-              <span>·</span>
-              <span>${formatAgeShort(ageHours)}</span>
-            </div>
+          <article class="lead-story ${lead.image ? "has-image" : ""} ${isRead ? "is-read" : ""}" data-cluster-id="${escapeHtml(cluster.id)}">
+            <div class="lead-text">
+              <div class="story-meta">
+                <span class="source-label">${escapeHtml(lead.sourceName)}</span>
+                <span>·</span>
+                <span>${formatAgeShort(ageHours)}</span>
+              </div>
 
-            <h2 class="lead-headline">${escapeHtml(lead.title)}</h2>
+              <h2 class="lead-headline">${escapeHtml(lead.title)}</h2>
+
+              ${lead.summary ? `<p class="lead-summary">${escapeHtml(lead.summary)}</p>` : ""}
+
+              ${
+                sourceCount > 1
+                  ? `<span class="coverage-pill">${sourceCount} fontes</span>`
+                  : ""
+              }
+
+              ${
+                related.length > 0
+                  ? `<div class="related-inline">
+                      ${related
+                        .slice(0, 2)
+                        .map(
+                          (r) => `
+                          <div class="related-inline-item">
+                            <span class="related-inline-source">${escapeHtml(r.sourceName)}</span>${escapeHtml(r.title)}
+                          </div>
+                        `,
+                        )
+                        .join("")}
+                    </div>`
+                  : ""
+              }
+            </div>
 
             ${
               lead.image
                 ? `<div class="lead-image-wrap"><img class="lead-image" src="${escapeHtml(lead.image)}" alt="" loading="lazy" onerror="this.parentElement.remove()" /></div>`
-                : ""
-            }
-
-            ${lead.summary ? `<p class="lead-summary">${escapeHtml(lead.summary)}</p>` : ""}
-
-            ${
-              sourceCount > 1
-                ? `<span class="coverage-pill">${sourceCount} fontes</span>`
-                : ""
-            }
-
-            ${
-              related.length > 0
-                ? `<div class="related-inline">
-                    ${related
-                      .slice(0, 2)
-                      .map(
-                        (r) => `
-                        <div class="related-inline-item">
-                          <span class="related-inline-source">${escapeHtml(r.sourceName)}</span>${escapeHtml(r.title)}
-                        </div>
-                      `,
-                      )
-                      .join("")}
-                  </div>`
                 : ""
             }
           </article>
@@ -696,7 +728,7 @@ function downloadFile(filename, content, mimeType) {
 // Events
 // --------------------------------------------------------------------------
 function bindEvents() {
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-btn, .desktop-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 

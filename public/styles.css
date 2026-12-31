@@ -1124,20 +1124,184 @@ input[type="range"] {
   box-shadow: var(--glass-shadow);
 }
 
-@media (min-width: 680px) {
+/* Desktop Nav hidden on mobile */
+.desktop-nav {
+  display: none;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+}
+
+.desktop-nav-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.desktop-nav-btn:hover {
+  color: var(--ink);
+}
+
+.desktop-nav-btn.is-active {
+  background: var(--glass-bg-active);
+  color: var(--glass-ink-active);
+  font-weight: 600;
+}
+
+/* Tablet (>= 720px) */
+@media (min-width: 720px) {
+  :root {
+    --max-width: 960px;
+  }
+
   .masthead {
-    padding-left: 24px;
-    padding-right: 24px;
+    padding: 16px 28px 10px;
   }
+
   .main-content {
-    padding-left: 24px;
-    padding-right: 24px;
+    padding: 8px 28px 0;
   }
-  .story-thumb {
-    width: 96px;
-    height: 76px;
+
+  .edition-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
   }
+
+  .search-drawer {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+
+  .controls-scroll-row {
+    margin-bottom: 0;
+  }
+
+  .category-strip {
+    flex: 1;
+    padding: 2px;
+  }
+
+  /* 2-column editorial grid */
+  .feed-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    row-gap: 4px;
+    align-items: start;
+  }
+
+  .feed-container .empty-state {
+    grid-column: 1 / -1;
+  }
+
+  /* Lead story spans full width as a 2-column magazine hero */
+  .lead-story {
+    grid-column: 1 / -1;
+    padding: 18px 0 28px;
+    margin-bottom: 8px;
+  }
+
+  .lead-story.has-image {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 28px;
+    align-items: center;
+  }
+
+  .lead-image-wrap {
+    margin: 0;
+    aspect-ratio: 16 / 10;
+    border-radius: 20px;
+  }
+
   .lead-headline {
-    font-size: calc(1.92rem * var(--font-scale));
+    font-size: calc(2.05rem * var(--font-scale));
+  }
+
+  .story-row {
+    padding: 18px 0;
+    transition: opacity 140ms ease;
+  }
+
+  .story-row:hover .story-headline,
+  .lead-story:hover .lead-headline {
+    opacity: 0.72;
+  }
+
+  .story-thumb {
+    width: 88px;
+    height: 88px;
+  }
+
+  /* Center management views nicely on wide screens */
+  #view-sources,
+  #view-saved,
+  #view-profile {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* Centered Liquid Glass dialog on desktop */
+  .sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .glass-sheet {
+    max-width: 620px;
+    max-height: 82dvh;
+    padding: 18px 26px 26px;
+    border-radius: 28px;
+  }
+
+  .sheet-handle {
+    display: none;
   }
 }
+
+/* Desktop (>= 1080px) */
+@media (min-width: 1080px) {
+  :root {
+    --max-width: 1180px;
+  }
+
+  .app-shell {
+    padding-bottom: 56px;
+  }
+
+  .desktop-nav {
+    display: inline-flex;
+  }
+
+  .dock-wrap {
+    display: none;
+  }
+
+  .glass-toast {
+    bottom: 24px;
+  }
+
+  .feed-container {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 34px;
+  }
+
+  .lead-story.has-image {
+    grid-template-columns: 1.1fr 1.15fr;
+    gap: 36px;
+  }
+
+  .lead-headline {
+    font-size: calc(2.3rem * var(--font-scale));
+  }
+}
+
