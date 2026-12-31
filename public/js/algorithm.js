@@ -238,6 +238,8 @@ export function rankClusters(clusters, profile, mode = "for-you") {
     .filter(Boolean);
   const readSet = new Set(profile.readIds || []);
   const affinities = profile.affinities || {};
+  const categoryAffinities = profile.categoryAffinities || {};
+  const sourceAffinities = profile.sourceAffinities || {};
   const feedback = profile.feedback || {};
 
   const ranked = [];
@@ -259,53 +261,67 @@ export function rankClusters(clusters, profile, mode = "for-you") {
     const newestMs = Math.max(...allClusterItems.map((i) => i.publishedMs));
     const ageHours = Math.max(0.05, (now - newestMs) / 3_600_000);
 
-    // 1. Corroboration score (multi-source importance, 0..40)
+    // 1. Corroboration score (multi-source importance, 0..38)
     const rawCorroboration =
       sourceCount <= 1
         ? 0
         : sourceCount === 2
-          ? 24
+          ? 22
           : sourceCount === 3
-            ? 34
-            : 40;
+            ? 32
+            : 38;
     const corroborationPts = rawCorroboration * (tuning.corroboration ?? 1.0);
 
-    // 2. Recency score (exponential gravity decay, 0..34)
+    // 2. Recency score (exponential gravity decay, 0..32)
     const halfLife = Math.max(3, tuning.halfLifeHours || 14);
-    const breakingBonus = ageHours < 1.5 ? 5 : 0;
+    const breakingBonus = ageHours < 1.5 ? 4 : 0;
     const recencyPts =
-      (30 * Math.pow(0.5, ageHours / halfLife) + breakingBonus) *
+      (28 * Math.pow(0.5, ageHours / halfLife) + breakingBonus) *
       (tuning.recency ?? 1.0);
 
     // 3. Source priority weight (4..14)
     const maxWeight = Math.max(...allClusterItems.map((i) => i.sourceWeight || 2));
     const sourcePts = maxWeight === 3 ? 14 : maxWeight === 2 ? 9 : 4;
 
-    // 4. Personalization (explicit boost keywords + learned user affinities)
+    // 4. Personalization (volatile: explicit boost + tokens + bigrams + category + source)
     let boostPts = 0;
     const matchedBoosts = [];
     for (const kw of boostList) {
       if (matchesKeyword(combinedText, kw)) {
         matchedBoosts.push(kw);
-        boostPts += 13;
+        boostPts += 18;
       }
     }
-    boostPts = Math.min(24, boostPts);
+    boostPts = Math.min(36, boostPts);
 
-    let affinityRaw = 0;
+    let tokenAffinityRaw = 0;
     for (const token of lead.allTokens) {
       if (affinities[token]) {
-        affinityRaw += affinities[token];
+        tokenAffinityRaw += affinities[token];
       }
     }
-    const affinityPts = Math.max(-18, Math.min(18, affinityRaw * 1.4));
+    if (lead.bigramSet) {
+      for (const bg of lead.bigramSet) {
+        if (affinities[bg]) {
+          tokenAffinityRaw += affinities[bg] * 1.6;
+        }
+      }
+    }
+
+    const catKey = String(lead.sourceCategory || "").trim().toLowerCase();
+    const catAff = categoryAffinities[catKey] || 0;
+    const srcAff = sourceAffinities[lead.sourceId] || 0;
+
+    const combinedAffinity = tokenAffinityRaw * 1.7 + catAff * 1.15 + srcAff * 1.0;
+    const affinityPts = Math.max(-42, Math.min(48, combinedAffinity));
 
     const directFeedback = feedback[lead.id];
-    const feedbackPts = directFeedback === "up" ? 12 : directFeedback === "down" ? -25 : 0;
+    const feedbackPts = directFeedback === "up" ? 22 : directFeedback === "down" ? -42 : 0;
 
+    const persMult = tuning.personalization ?? 1.2;
     const personalizationPts =
       mode === "for-you"
-        ? (boostPts + affinityPts + feedbackPts) * (tuning.personalization ?? 1.0)
+        ? (boostPts + affinityPts + feedbackPts) * persMult
         : feedbackPts * 0.5;
 
     // 5. Read state penalty
@@ -334,13 +350,13 @@ export function rankClusters(clusters, profile, mode = "for-you") {
     if (mode === "for-you" && matchedBoosts.length > 0) {
       breakdown.push({
         label: `Interesse: ${matchedBoosts.slice(0, 2).join(", ")}`,
-        pts: `+${Math.round(boostPts * (tuning.personalization ?? 1.0))}`,
+        pts: `+${Math.round(boostPts * persMult)}`,
       });
     }
     if (mode === "for-you" && Math.abs(affinityPts) >= 1.5) {
-      const val = Math.round(affinityPts * (tuning.personalization ?? 1.0));
+      const val = Math.round(affinityPts * persMult);
       breakdown.push({
-        label: val > 0 ? "Afinidade do seu histórico" : "Menor afinidade no perfil",
+        label: val > 0 ? "Afinidade do seu perfil" : "Menor afinidade no perfil",
         pts: val > 0 ? `+${val}` : `${val}`,
       });
     }
@@ -356,6 +372,7 @@ export function rankClusters(clusters, profile, mode = "for-you") {
       isRead,
       isBreaking: ageHours < 2 && (sourceCount >= 2 || maxWeight === 3),
       score,
+      rawTotal,
       breakdown,
       matchedBoosts,
     });
@@ -363,8 +380,28 @@ export function rankClusters(clusters, profile, mode = "for-you") {
 
   if (mode === "latest") {
     ranked.sort((a, b) => b.newestMs - a.newestMs);
-  } else {
-    ranked.sort((a, b) => b.score - a.score || b.newestMs - a.newestMs);
+    return ranked;
+  }
+
+  // Initial sort by score
+  ranked.sort((a, b) => b.rawTotal - a.rawTotal || b.newestMs - a.newestMs);
+
+  // Source diversity / anti-flood pass so high-volume outlets don't bury specialized sources
+  const distinctSources = new Set(ranked.map((r) => r.lead.sourceId)).size;
+  if (distinctSources > 2) {
+    const seenBySource = new Map();
+    for (const item of ranked) {
+      const srcId = item.lead.sourceId;
+      const count = seenBySource.get(srcId) || 0;
+      seenBySource.set(srcId, count + 1);
+      if (count > 0) {
+        const penalty = count === 1 ? -6 : count === 2 ? -14 : -22;
+        item.rawTotal += penalty;
+        item.score = Math.max(1, Math.min(99, Math.round(item.rawTotal)));
+        item.breakdown.push({ label: "Diversidade de fontes", pts: `${penalty}` });
+      }
+    }
+    ranked.sort((a, b) => b.rawTotal - a.rawTotal || b.newestMs - a.newestMs);
   }
 
   return ranked;

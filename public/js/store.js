@@ -275,44 +275,88 @@ export function saveFeedCache(cache) {
   }
 }
 
-export function updateProfileAffinities(profile, tokens, delta) {
+function decayAffinityMap(map, factor = 0.94) {
+  if (!map) return;
+  for (const key of Object.keys(map)) {
+    const next = map[key] * factor;
+    if (Math.abs(next) < 0.08) delete map[key];
+    else map[key] = Number(next.toFixed(2));
+  }
+}
+
+export function updateProfileAffinities(profile, tokens, delta, meta = {}) {
   if (!profile.affinities) profile.affinities = {};
+  if (!profile.categoryAffinities) profile.categoryAffinities = {};
+  if (!profile.sourceAffinities) profile.sourceAffinities = {};
+
+  // Volatile decay: older tastes fade slightly on every new interaction
+  decayAffinityMap(profile.affinities, 0.94);
+  decayAffinityMap(profile.categoryAffinities, 0.95);
+  decayAffinityMap(profile.sourceAffinities, 0.95);
+
   for (const token of tokens) {
     if (!token || token.length < 3) continue;
     const prev = profile.affinities[token] || 0;
-    const next = Math.max(-12, Math.min(18, prev + delta));
-    if (Math.abs(next) < 0.05) {
+    const next = Math.max(-28, Math.min(36, prev + delta));
+    if (Math.abs(next) < 0.08) {
       delete profile.affinities[token];
     } else {
       profile.affinities[token] = Number(next.toFixed(2));
     }
   }
-  // Cap to top 280 strongest affinity tokens
+
+  // Bigrams carry higher topic precision
+  if (Array.isArray(meta.bigrams)) {
+    for (const bg of meta.bigrams.slice(0, 6)) {
+      const prev = profile.affinities[bg] || 0;
+      const next = Math.max(-30, Math.min(40, prev + delta * 1.35));
+      if (Math.abs(next) < 0.08) delete profile.affinities[bg];
+      else profile.affinities[bg] = Number(next.toFixed(2));
+    }
+  }
+
+  if (meta.category) {
+    const catKey = String(meta.category).trim().toLowerCase();
+    if (catKey && catKey !== "geral") {
+      const prev = profile.categoryAffinities[catKey] || 0;
+      const next = Math.max(-22, Math.min(28, prev + delta * 0.72));
+      if (Math.abs(next) < 0.08) delete profile.categoryAffinities[catKey];
+      else profile.categoryAffinities[catKey] = Number(next.toFixed(2));
+    }
+  }
+
+  if (meta.sourceId) {
+    const prev = profile.sourceAffinities[meta.sourceId] || 0;
+    const next = Math.max(-20, Math.min(24, prev + delta * 0.6));
+    if (Math.abs(next) < 0.08) delete profile.sourceAffinities[meta.sourceId];
+    else profile.sourceAffinities[meta.sourceId] = Number(next.toFixed(2));
+  }
+
+  // Cap to top 220 strongest affinity tokens
   const keys = Object.keys(profile.affinities);
-  if (keys.length > 280) {
+  if (keys.length > 220) {
     const sorted = keys.sort(
       (a, b) => Math.abs(profile.affinities[b]) - Math.abs(profile.affinities[a]),
     );
     const kept = {};
-    for (const k of sorted.slice(0, 240)) {
+    for (const k of sorted.slice(0, 180)) {
       kept[k] = profile.affinities[k];
     }
     profile.affinities = kept;
   }
 }
 
-export function markItemRead(profile, itemId, tokens = []) {
+export function markItemRead(profile, itemId, tokens = [], meta = {}) {
   if (!profile.readIds.includes(itemId)) {
     profile.readIds.push(itemId);
     if (profile.readIds.length > 800) {
       profile.readIds = profile.readIds.slice(-650);
     }
-    // Gentle positive affinity signal on reading
-    updateProfileAffinities(profile, tokens.slice(0, 8), 0.7);
+    updateProfileAffinities(profile, tokens.slice(0, 10), 2.4, meta);
   }
 }
 
-export function toggleSaveItem(profile, item, tokens = []) {
+export function toggleSaveItem(profile, item, tokens = [], meta = {}) {
   const idx = profile.savedItems.findIndex((s) => s.id === item.id);
   if (idx >= 0) {
     profile.savedItems.splice(idx, 1);
@@ -324,23 +368,28 @@ export function toggleSaveItem(profile, item, tokens = []) {
     link: item.link,
     summary: item.summary,
     sourceName: item.sourceName,
-    category: item.category,
+    category: item.sourceCategory || item.category,
     publishedAt: item.publishedAt,
     savedAt: new Date().toISOString(),
   });
-  updateProfileAffinities(profile, tokens.slice(0, 10), 1.6);
+  updateProfileAffinities(profile, tokens.slice(0, 12), 4.8, meta);
   return true;
 }
 
-export function setItemFeedback(profile, itemId, direction, tokens = []) {
+export function setItemFeedback(profile, itemId, direction, tokens = [], meta = {}) {
   const prev = profile.feedback[itemId];
   if (prev === direction) {
     delete profile.feedback[itemId];
-    updateProfileAffinities(profile, tokens.slice(0, 10), direction === "up" ? -2.2 : 2.2);
+    updateProfileAffinities(
+      profile,
+      tokens.slice(0, 12),
+      direction === "up" ? -5.0 : 5.0,
+      meta,
+    );
     return null;
   }
   profile.feedback[itemId] = direction;
-  const delta = direction === "up" ? 2.5 : -2.8;
-  updateProfileAffinities(profile, tokens.slice(0, 10), delta);
+  const delta = direction === "up" ? 7.0 : -8.5;
+  updateProfileAffinities(profile, tokens.slice(0, 12), delta, meta);
   return direction;
 }

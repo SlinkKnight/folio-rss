@@ -3,8 +3,8 @@ import {
   formatAgeShort,
   normalizeText,
   rankClusters,
-} from "./algorithm.js?v=9";
-import { exportProfileToOpml, parseOpml } from "./opml.js?v=9";
+} from "./algorithm.js?v=10";
+import { exportProfileToOpml, parseOpml } from "./opml.js?v=10";
 import {
   getActiveProfile,
   loadFeedCache,
@@ -15,7 +15,7 @@ import {
   saveState,
   setItemFeedback,
   toggleSaveItem,
-} from "./store.js?v=9";
+} from "./store.js?v=10";
 
 // Runtime state
 let appState = loadState();
@@ -552,6 +552,14 @@ function renderFeed() {
 // --------------------------------------------------------------------------
 // Liquid Glass Reader Sheet
 // --------------------------------------------------------------------------
+function extractItemMeta(lead) {
+  return {
+    category: lead.sourceCategory,
+    sourceId: lead.sourceId,
+    bigrams: lead.bigramSet ? Array.from(lead.bigramSet) : [],
+  };
+}
+
 function openStorySheet(clusterId) {
   const cluster = rankedClusters.find((c) => c.id === clusterId);
   if (!cluster) return;
@@ -559,9 +567,15 @@ function openStorySheet(clusterId) {
   activeSheetCluster = cluster;
   const profile = getActiveProfile(appState);
 
-  markItemRead(profile, cluster.lead.id, cluster.lead.allTokens);
+  markItemRead(
+    profile,
+    cluster.lead.id,
+    cluster.lead.allTokens,
+    extractItemMeta(cluster.lead),
+  );
   saveState(appState);
   cluster.isRead = true;
+  recomputeRanking();
 
   const isSaved = profile.savedItems.some((s) => s.id === cluster.lead.id);
   const fb = profile.feedback[cluster.lead.id];
@@ -776,7 +790,10 @@ function renderProfileView() {
     els.learnedTokens.innerHTML = `<span class="subtle-meta">Aprende conforme você lê e salva notícias.</span>`;
   } else {
     els.learnedTokens.innerHTML = topTokens
-      .map(([tok]) => `<span class="token-chip">${escapeHtml(tok)}</span>`)
+      .map(
+        ([tok, val]) =>
+          `<span class="token-chip">${escapeHtml(tok.replace(/_/g, " "))} ${val > 0 ? "↑" : "↓"}</span>`,
+      )
       .join("");
   }
 
@@ -880,9 +897,12 @@ function bindEvents() {
       profile,
       activeSheetCluster.lead,
       activeSheetCluster.lead.allTokens,
+      extractItemMeta(activeSheetCluster.lead),
     );
     saveState(appState);
     els.sheetBtnSave.textContent = saved ? "Salvo" : "Salvar";
+    recomputeRanking();
+    renderFeed();
     showToast(saved ? "Salvo" : "Removido dos salvos");
   });
 
@@ -894,6 +914,7 @@ function bindEvents() {
       activeSheetCluster.lead.id,
       "up",
       activeSheetCluster.lead.allTokens,
+      extractItemMeta(activeSheetCluster.lead),
     );
     saveState(appState);
     els.sheetBtnUp.classList.toggle("is-active", next === "up");
@@ -911,6 +932,7 @@ function bindEvents() {
       activeSheetCluster.lead.id,
       "down",
       activeSheetCluster.lead.allTokens,
+      extractItemMeta(activeSheetCluster.lead),
     );
     saveState(appState);
     els.sheetBtnDown.classList.toggle("is-active", next === "down");
@@ -1080,6 +1102,8 @@ function bindEvents() {
   els.btnResetAffinity.addEventListener("click", () => {
     const profile = getActiveProfile(appState);
     profile.affinities = {};
+    profile.categoryAffinities = {};
+    profile.sourceAffinities = {};
     profile.feedback = {};
     saveState(appState);
     renderProfileView();
