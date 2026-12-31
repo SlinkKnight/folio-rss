@@ -438,10 +438,39 @@ function renderFeed() {
     return;
   }
 
+  const renderCoveragePill = (cluster) => {
+    if (cluster.sourceCount <= 1) return "";
+    const allItems = [cluster.lead, ...cluster.related].slice(0, 4);
+    const icons = allItems
+      .map((item, i) => {
+        let host = "";
+        try {
+          host = new URL(item.link).hostname;
+        } catch {
+          host = "";
+        }
+        const initial = escapeHtml((item.sourceName || "?").trim().charAt(0).toUpperCase());
+        const faviconUrl = host
+          ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`
+          : "";
+        return `
+          <span class="coverage-favicon-wrap" style="z-index:${allItems.length - i}" title="${escapeHtml(item.sourceName)}">
+            ${
+              faviconUrl
+                ? `<img class="coverage-favicon-img" src="${escapeHtml(faviconUrl)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${initial}'))" />`
+                : initial
+            }
+          </span>
+        `;
+      })
+      .join("");
+    return `<span class="coverage-pill"><span class="coverage-favicons">${icons}</span><span>${cluster.sourceCount} fontes</span></span>`;
+  };
+
   els.feedContainer.innerHTML = visible
     .slice(0, 60)
     .map((cluster, idx) => {
-      const { lead, related, sourceCount, ageHours, isRead } = cluster;
+      const { lead, related, ageHours, isRead } = cluster;
 
       if (idx === 0 && !q) {
         return `
@@ -457,11 +486,7 @@ function renderFeed() {
 
               ${lead.summary ? `<p class="lead-summary">${escapeHtml(lead.summary)}</p>` : ""}
 
-              ${
-                sourceCount > 1
-                  ? `<span class="coverage-pill">${sourceCount} fontes</span>`
-                  : ""
-              }
+              ${renderCoveragePill(cluster)}
 
               ${
                 related.length > 0
@@ -501,11 +526,7 @@ function renderFeed() {
               </div>
               <h3 class="story-headline">${escapeHtml(lead.title)}</h3>
               ${lead.summary ? `<p class="story-excerpt">${escapeHtml(lead.summary)}</p>` : ""}
-              ${
-                sourceCount > 1
-                  ? `<span class="coverage-pill">${sourceCount} fontes</span>`
-                  : ""
-              }
+              ${renderCoveragePill(cluster)}
             </div>
 
             ${
