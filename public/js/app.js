@@ -22,7 +22,7 @@ let appState = loadState();
 let feedCache = loadFeedCache();
 let currentTab = "edition";
 let currentMode = "for-you";
-let currentCategory = "Todas";
+let currentCategory = "Geral";
 let searchQuery = "";
 let isLoading = false;
 let rankedClusters = [];
@@ -168,14 +168,22 @@ function switchTab(tab) {
 
 function renderCategoryStrip() {
   const profile = getActiveProfile(appState);
-  const categories = ["Todas"];
+  const categories = ["Geral"];
   for (const src of profile.sources) {
-    if (src.enabled && src.category && !categories.includes(src.category)) {
-      categories.push(src.category);
+    const cat = (src.category || "").trim();
+    const norm = normalizeText(cat);
+    if (
+      src.enabled &&
+      cat &&
+      norm !== "geral" &&
+      norm !== "todas" &&
+      !categories.includes(cat)
+    ) {
+      categories.push(cat);
     }
   }
   if (!categories.includes(currentCategory)) {
-    currentCategory = "Todas";
+    currentCategory = "Geral";
   }
 
   els.categoryStrip.innerHTML = categories
@@ -409,7 +417,7 @@ function renderFeed() {
 
   const visible = rankedClusters.filter((c) => {
     if (hideRead && c.isRead) return false;
-    if (currentCategory !== "Todas") {
+    if (currentCategory !== "Geral") {
       const hasCat =
         c.lead.sourceCategory === currentCategory ||
         c.related.some((r) => r.sourceCategory === currentCategory);
