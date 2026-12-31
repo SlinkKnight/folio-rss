@@ -22,7 +22,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
   </head>
   <body>
     <div class="app-shell">
@@ -42,16 +42,6 @@
           </nav>
 
           <div class="masthead-actions">
-            <button
-              type="button"
-              id="btn-profile-pill"
-              class="glass-pill profile-pill"
-              aria-label="Trocar perfil"
-            >
-              <span class="profile-avatar" id="header-profile-initials">PR</span>
-              <span class="profile-name" id="header-profile-name">Principal</span>
-            </button>
-
             <div class="glass-pill action-cluster">
               <button
                 type="button"
@@ -239,29 +229,25 @@
         </section>
 
         <!-- VIEW 4: PERFIL -->
-        <section class="view is-hidden" id="view-profile" aria-label="Perfis e preferências">
+        <section class="view is-hidden" id="view-profile" aria-label="Perfil e preferências">
           <div class="section-header">
-            <h2 class="section-title">Perfis</h2>
+            <h2 class="section-title">Seu Perfil</h2>
             <p class="section-subtitle">
-              Cada perfil guarda suas fontes, salvos e preferências localmente.
+              Salvo localmente neste dispositivo.
             </p>
           </div>
 
-          <div id="profiles-list" class="profiles-list"></div>
-
-          <form id="form-new-profile" class="glass-card">
-            <label class="field-label" for="input-new-profile">Novo perfil</label>
-            <div class="input-row">
-              <input
-                type="text"
-                id="input-new-profile"
-                class="text-input"
-                placeholder="Nome do perfil..."
-                required
-              />
-              <button type="submit" id="btn-create-profile" class="primary-pill-btn">Criar</button>
-            </div>
-          </form>
+          <div class="glass-card">
+            <label class="field-label" for="input-profile-name">Nome</label>
+            <input
+              type="text"
+              id="input-profile-name"
+              class="text-input"
+              placeholder="Seu nome"
+              maxlength="40"
+            />
+            <div class="subtle-meta" id="profile-stats" style="margin-top: 8px;"></div>
+          </div>
 
           <div class="section-header">
             <h2 class="section-title">Ordenação</h2>
@@ -448,6 +434,6 @@
     <!-- Liquid Glass Toast -->
     <div class="glass-toast is-hidden" id="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="/js/app.js?v=5"></script>
+    <script type="module" src="/js/app.js?v=6"></script>
   </body>
 </html>

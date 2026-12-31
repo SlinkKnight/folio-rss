@@ -149,30 +149,23 @@ export function createProfile(name, sources = [], boostKeywords = []) {
 }
 
 function createInitialState() {
-  const mainProfile = createProfile(
-    "Principal",
+  const localProfile = createProfile(
+    "Meu Perfil",
     DEFAULT_SOURCES_MAIN,
     ["inteligência artificial", "economia", "brasil"],
   );
-  mainProfile.id = "prof-principal";
-
-  const techProfile = createProfile(
-    "Tech & IA",
-    DEFAULT_SOURCES_TECH,
-    ["ai", "ia", "open source", "linux", "segurança", "chip"],
-  );
-  techProfile.id = "prof-tech";
+  localProfile.id = "prof-local";
 
   return {
-    version: 1,
-    activeProfileId: mainProfile.id,
+    version: 2,
+    activeProfileId: localProfile.id,
     settings: {
       theme: "paper-white",
       einkMode: false,
       hideRead: false,
       fontSize: "normal",
     },
-    profiles: [mainProfile, techProfile],
+    profiles: [localProfile],
   };
 }
 
@@ -189,6 +182,16 @@ export function loadState() {
       const initial = createInitialState();
       saveState(initial);
       return initial;
+    }
+    // Enforce single profile per machine: keep only the active profile
+    if (parsed.profiles.length > 1) {
+      const active =
+        parsed.profiles.find((p) => p.id === parsed.activeProfileId) ||
+        parsed.profiles[0];
+      parsed.profiles = [active];
+      parsed.activeProfileId = active.id;
+      parsed.version = 2;
+      saveState(parsed);
     }
     return parsed;
   } catch {

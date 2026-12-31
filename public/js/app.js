@@ -3,20 +3,19 @@ import {
   formatAgeShort,
   normalizeText,
   rankClusters,
-} from "./algorithm.js?v=5";
-import { exportProfileToOpml, parseOpml } from "./opml.js?v=5";
+} from "./algorithm.js?v=6";
+import { exportProfileToOpml, parseOpml } from "./opml.js?v=6";
 import {
-  createProfile,
-  DEFAULT_SOURCES_MAIN,
   getActiveProfile,
   loadFeedCache,
   loadState,
+  makeInitials,
   markItemRead,
   saveFeedCache,
   saveState,
   setItemFeedback,
   toggleSaveItem,
-} from "./store.js?v=5";
+} from "./store.js?v=6";
 
 // Runtime state
 let appState = loadState();
@@ -34,9 +33,6 @@ const els = {
   html: document.documentElement,
   metaThemeColor: document.getElementById("meta-theme-color"),
   editionDate: document.getElementById("edition-date"),
-  headerProfileInitials: document.getElementById("header-profile-initials"),
-  headerProfileName: document.getElementById("header-profile-name"),
-  btnProfilePill: document.getElementById("btn-profile-pill"),
   btnThemeToggle: document.getElementById("btn-theme-toggle"),
   btnRefresh: document.getElementById("btn-refresh"),
   refreshIcon: document.getElementById("refresh-icon"),
@@ -66,9 +62,8 @@ const els = {
   inputImportOpml: document.getElementById("input-import-opml"),
   btnExportOpml: document.getElementById("btn-export-opml"),
   savedList: document.getElementById("saved-list"),
-  profilesList: document.getElementById("profiles-list"),
-  formNewProfile: document.getElementById("form-new-profile"),
-  inputNewProfile: document.getElementById("input-new-profile"),
+  inputProfileName: document.getElementById("input-profile-name"),
+  profileStats: document.getElementById("profile-stats"),
   sliderCorroboration: document.getElementById("slider-corroboration"),
   sliderRecency: document.getElementById("slider-recency"),
   sliderPersonalization: document.getElementById("slider-personalization"),
@@ -151,12 +146,6 @@ function formatEditionDate() {
   els.editionDate.textContent = formatted
     .replace(/\./g, "")
     .replace(/\s+de\s+/i, " ");
-}
-
-function renderHeaderProfile() {
-  const profile = getActiveProfile(appState);
-  els.headerProfileInitials.textContent = profile.initials;
-  els.headerProfileName.textContent = profile.name;
 }
 
 function switchTab(tab) {
@@ -734,34 +723,8 @@ function renderSavedView() {
 function renderProfileView() {
   const active = getActiveProfile(appState);
 
-  els.profilesList.innerHTML = appState.profiles
-    .map(
-      (p) => `
-      <div class="profile-item">
-        <div class="source-info">
-          <div class="source-name-row">
-            <span class="profile-avatar">${escapeHtml(p.initials)}</span>
-            <span class="source-name">${escapeHtml(p.name)}</span>
-            ${p.id === active.id ? `<span class="source-cat-tag">Ativo</span>` : ""}
-          </div>
-          <div class="source-url">${p.sources.length} fontes · ${p.savedItems.length} salvos</div>
-        </div>
-        <div class="source-controls">
-          ${
-            p.id !== active.id
-              ? `<button type="button" class="glass-btn small" data-prof-action="switch" data-id="${escapeHtml(p.id)}">Usar</button>`
-              : ""
-          }
-          ${
-            appState.profiles.length > 1
-              ? `<button type="button" class="text-btn danger-text" data-prof-action="delete" data-id="${escapeHtml(p.id)}" aria-label="Excluir">✕</button>`
-              : ""
-          }
-        </div>
-      </div>
-    `,
-    )
-    .join("");
+  els.inputProfileName.value = active.name || "Meu Perfil";
+  els.profileStats.textContent = `${active.sources.length} fontes · ${active.savedItems.length} salvos`;
 
   const t = active.tuning;
   els.sliderCorroboration.value = t.corroboration;
@@ -811,8 +774,6 @@ function bindEvents() {
   document.querySelectorAll(".nav-btn, .desktop-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
-
-  els.btnProfilePill.addEventListener("click", () => switchTab("profile"));
 
   els.btnThemeToggle.addEventListener("click", () => {
     appState.settings.theme =
@@ -1042,49 +1003,14 @@ function bindEvents() {
     showToast("Removido");
   });
 
-  els.profilesList.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-prof-action]");
-    if (!btn) return;
-    const action = btn.dataset.profAction;
-    const id = btn.dataset.id;
-
-    if (action === "switch") {
-      appState.activeProfileId = id;
-      currentCategory = "Todas";
-      saveState(appState);
-      renderHeaderProfile();
-      renderCategoryStrip();
-      renderProfileView();
-      showToast(getActiveProfile(appState).name);
-      refreshFeeds(false);
-    } else if (action === "delete" && appState.profiles.length > 1) {
-      appState.profiles = appState.profiles.filter((p) => p.id !== id);
-      if (appState.activeProfileId === id) {
-        appState.activeProfileId = appState.profiles[0].id;
-      }
-      saveState(appState);
-      renderHeaderProfile();
-      renderCategoryStrip();
-      renderProfileView();
-      recomputeRanking();
-      showToast("Perfil removido");
-    }
-  });
-
-  els.formNewProfile.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const name = els.inputNewProfile.value.trim();
-    if (!name) return;
-    const newProf = createProfile(name, DEFAULT_SOURCES_MAIN.slice(0, 4), []);
-    appState.profiles.push(newProf);
-    appState.activeProfileId = newProf.id;
+  els.inputProfileName.addEventListener("change", () => {
+    const profile = getActiveProfile(appState);
+    const name = els.inputProfileName.value.trim() || "Meu Perfil";
+    profile.name = name;
+    profile.initials = makeInitials(name);
+    els.inputProfileName.value = name;
     saveState(appState);
-    els.inputNewProfile.value = "";
-    renderHeaderProfile();
-    renderCategoryStrip();
-    renderProfileView();
-    showToast(`Perfil ${name}`);
-    refreshFeeds(false);
+    showToast("Perfil salvo");
   });
 
   const bindSlider = (el, key, labelEl, suffix) => {
@@ -1173,10 +1099,15 @@ function bindEvents() {
       if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
         throw new Error("Backup inválido.");
       }
+      // Keep only the active profile from backup
+      const active =
+        parsed.profiles.find((p) => p.id === parsed.activeProfileId) ||
+        parsed.profiles[0];
+      parsed.profiles = [active];
+      parsed.activeProfileId = active.id;
       appState = parsed;
       saveState(appState);
       applyAppearance();
-      renderHeaderProfile();
       renderCategoryStrip();
       renderProfileView();
       showToast("Backup restaurado");
@@ -1192,7 +1123,6 @@ function bindEvents() {
 function init() {
   formatEditionDate();
   applyAppearance();
-  renderHeaderProfile();
   renderCategoryStrip();
   bindEvents();
 
