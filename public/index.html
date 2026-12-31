@@ -8,159 +8,161 @@
     />
     <meta
       name="description"
-      content="Folio — Seu jornal pessoal com fontes RSS definidas por você, agrupamento de cobertura e algoritmo de relevância por perfil."
+      content="Folio — Leitor RSS pessoal com fontes definidas por você."
     />
-    <meta name="theme-color" content="#F6F4EE" id="meta-theme-color" />
+    <meta name="theme-color" content="#F7F7F5" id="meta-theme-color" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Folio — Edição Pessoal RSS</title>
+    <title>Folio</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="paper-grain" aria-hidden="true"></div>
-
     <div class="app-shell">
-      <!-- Sticky Editorial Masthead -->
+      <!-- Minimal Floating Top Bar -->
       <header class="masthead" role="banner">
         <div class="masthead-top">
           <div class="masthead-brand">
             <h1 class="wordmark">Folio</h1>
-            <span class="edition-date" id="edition-date">Edição de Hoje</span>
+            <span class="edition-date" id="edition-date"></span>
           </div>
 
           <div class="masthead-actions">
             <button
               type="button"
               id="btn-profile-pill"
-              class="profile-pill"
-              aria-label="Trocar perfil de usuário"
-              title="Trocar perfil"
+              class="glass-pill profile-pill"
+              aria-label="Trocar perfil"
             >
               <span class="profile-avatar" id="header-profile-initials">PR</span>
               <span class="profile-name" id="header-profile-name">Principal</span>
             </button>
 
-            <button
-              type="button"
-              id="btn-theme-toggle"
-              class="icon-btn"
-              aria-label="Alternar tema Paper White e Paper Black"
-              title="Paper White / Paper Black"
-            >
-              <span id="theme-icon" aria-hidden="true">◐</span>
-            </button>
+            <div class="glass-pill action-cluster">
+              <button
+                type="button"
+                id="btn-search-toggle"
+                class="glass-icon-btn"
+                aria-label="Buscar"
+                title="Buscar"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              </button>
 
-            <button
-              type="button"
-              id="btn-refresh"
-              class="icon-btn"
-              aria-label="Atualizar feeds RSS"
-              title="Atualizar agora"
-            >
-              <span id="refresh-icon" aria-hidden="true">↻</span>
-            </button>
+              <button
+                type="button"
+                id="btn-theme-toggle"
+                class="glass-icon-btn"
+                aria-label="Alternar Paper White e Paper Black"
+                title="Paper White / Paper Black"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor" stroke="none"/></svg>
+              </button>
+
+              <button
+                type="button"
+                id="btn-refresh"
+                class="glass-icon-btn"
+                aria-label="Atualizar"
+                title="Atualizar"
+              >
+                <svg id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- Edition Controls (only on Edição tab) -->
         <div class="edition-controls" id="edition-controls">
-          <div class="mode-bar" role="tablist" aria-label="Modo de ordenação">
-            <button
-              type="button"
-              class="mode-tab is-active"
-              data-mode="for-you"
-              id="mode-for-you"
-              role="tab"
-              aria-selected="true"
-            >
-              Para Você
-            </button>
-            <button
-              type="button"
-              class="mode-tab"
-              data-mode="top"
-              id="mode-top"
-              role="tab"
-              aria-selected="false"
-            >
-              Principais
-            </button>
-            <button
-              type="button"
-              class="mode-tab"
-              data-mode="latest"
-              id="mode-latest"
-              role="tab"
-              aria-selected="false"
-            >
-              Recentes
-            </button>
-
-            <button
-              type="button"
-              id="btn-search-toggle"
-              class="search-toggle-btn"
-              aria-label="Buscar notícias"
-              title="Buscar"
-            >
-              Buscar
-            </button>
+          <div class="search-drawer is-hidden" id="search-drawer">
+            <div class="glass-pill search-bubble">
+              <input
+                type="search"
+                id="input-search"
+                class="search-input"
+                placeholder="Buscar notícias ou fontes..."
+                autocomplete="off"
+              />
+              <button type="button" id="btn-search-clear" class="text-btn">Limpar</button>
+            </div>
           </div>
 
-          <div class="search-drawer is-hidden" id="search-drawer">
-            <input
-              type="search"
-              id="input-search"
-              class="text-input"
-              placeholder="Filtrar manchetes, temas ou fontes..."
-              autocomplete="off"
-            />
-            <button type="button" id="btn-search-clear" class="ghost-btn">Limpar</button>
+          <div class="controls-scroll-row">
+            <div class="glass-pill mode-segment" role="tablist" aria-label="Ordenação">
+              <button
+                type="button"
+                class="mode-tab is-active"
+                data-mode="for-you"
+                id="mode-for-you"
+                role="tab"
+                aria-selected="true"
+              >
+                Para Você
+              </button>
+              <button
+                type="button"
+                class="mode-tab"
+                data-mode="top"
+                id="mode-top"
+                role="tab"
+                aria-selected="false"
+              >
+                Principais
+              </button>
+              <button
+                type="button"
+                class="mode-tab"
+                data-mode="latest"
+                id="mode-latest"
+                role="tab"
+                aria-selected="false"
+              >
+                Recentes
+              </button>
+            </div>
           </div>
 
           <nav class="category-strip" id="category-strip" aria-label="Editorias"></nav>
         </div>
       </header>
 
-      <!-- Live Status Banner -->
-      <div class="status-bar is-hidden" id="status-bar" role="status" aria-live="polite"></div>
+      <!-- Subtle Status Pill -->
+      <div class="status-wrap is-hidden" id="status-bar" role="status" aria-live="polite"></div>
 
       <!-- Main Views -->
       <main class="main-content" id="main-content">
-        <!-- VIEW 1: EDIÇÃO (Ranked News Feed) -->
-        <section class="view" id="view-edition" aria-label="Edição de notícias">
-          <div id="edition-meta-line" class="edition-meta-line"></div>
+        <!-- VIEW 1: EDIÇÃO -->
+        <section class="view" id="view-edition" aria-label="Notícias">
           <div id="feed-container" class="feed-container"></div>
         </section>
 
-        <!-- VIEW 2: FONTES (RSS Source Manager) -->
-        <section class="view is-hidden" id="view-sources" aria-label="Gerenciar fontes RSS">
+        <!-- VIEW 2: FONTES -->
+        <section class="view is-hidden" id="view-sources" aria-label="Fontes RSS">
           <div class="section-header">
-            <h2 class="section-title">Fontes do Perfil</h2>
+            <h2 class="section-title">Fontes</h2>
             <p class="section-subtitle">
-              Adicione um link RSS/Atom ou o endereço do site para detecção automática.
+              Cole o link do RSS ou do site para detectar automaticamente.
             </p>
           </div>
 
-          <form id="form-add-source" class="editorial-box">
-            <label class="field-label" for="input-source-url">URL do site ou feed RSS</label>
+          <form id="form-add-source" class="glass-card">
+            <label class="field-label" for="input-source-url">Site ou feed RSS</label>
             <div class="input-row">
               <input
                 type="url"
                 id="input-source-url"
                 class="text-input"
-                placeholder="https://tecnoblog.net ou .../feed.xml"
+                placeholder="https://tecnoblog.net"
                 required
               />
-              <button type="button" id="btn-discover-feed" class="secondary-btn">
+              <button type="button" id="btn-discover-feed" class="glass-btn">
                 Detectar
               </button>
             </div>
@@ -169,12 +171,12 @@
 
             <div class="field-grid">
               <div>
-                <label class="field-label" for="input-source-name">Nome da fonte</label>
+                <label class="field-label" for="input-source-name">Nome</label>
                 <input
                   type="text"
                   id="input-source-name"
                   class="text-input"
-                  placeholder="Ex: Nexo Jornal"
+                  placeholder="Ex: Nexo"
                   required
                 />
               </div>
@@ -184,7 +186,7 @@
                   type="text"
                   id="input-source-category"
                   class="text-input"
-                  placeholder="Brasil, Tech, Economia..."
+                  placeholder="Brasil, Tech..."
                   value="Geral"
                   required
                 />
@@ -192,140 +194,131 @@
             </div>
 
             <div class="field-row-between">
-              <div>
-                <label class="field-label" for="select-source-weight">Peso no algoritmo</label>
+              <div class="weight-select-wrap">
+                <label class="field-label" for="select-source-weight">Prioridade</label>
                 <select id="select-source-weight" class="select-input">
-                  <option value="3">Alto (Essencial)</option>
+                  <option value="3">Alta</option>
                   <option value="2" selected>Normal</option>
-                  <option value="1">Baixo (Complementar)</option>
+                  <option value="1">Baixa</option>
                 </select>
               </div>
-              <button type="submit" id="btn-add-source" class="primary-btn">
-                Adicionar fonte
+              <button type="submit" id="btn-add-source" class="primary-pill-btn">
+                Adicionar
               </button>
             </div>
           </form>
 
           <div class="toolbar-row">
-            <span class="mono-meta" id="sources-count-label">0 fontes</span>
+            <span class="subtle-meta" id="sources-count-label">0 fontes</span>
             <div class="toolbar-actions">
-              <label class="ghost-btn file-btn" for="input-import-opml">Importar OPML</label>
+              <label class="glass-btn small file-btn" for="input-import-opml">Importar OPML</label>
               <input type="file" id="input-import-opml" accept=".opml,.xml" hidden />
-              <button type="button" id="btn-export-opml" class="ghost-btn">Exportar OPML</button>
+              <button type="button" id="btn-export-opml" class="glass-btn small">Exportar OPML</button>
             </div>
           </div>
 
           <div id="sources-list" class="sources-list"></div>
         </section>
 
-        <!-- VIEW 3: SALVOS (Bookmarks) -->
-        <section class="view is-hidden" id="view-saved" aria-label="Notícias salvas">
+        <!-- VIEW 3: SALVOS -->
+        <section class="view is-hidden" id="view-saved" aria-label="Salvos">
           <div class="section-header">
-            <h2 class="section-title">Leitura Salva</h2>
+            <h2 class="section-title">Salvos</h2>
             <p class="section-subtitle">
-              Artigos guardados neste perfil. Salvar notícias também ensina o algoritmo.
+              Notícias guardadas neste perfil.
             </p>
           </div>
           <div id="saved-list" class="saved-list"></div>
         </section>
 
-        <!-- VIEW 4: PERFIL & ALGORITMO -->
-        <section class="view is-hidden" id="view-profile" aria-label="Perfis e algoritmo">
+        <!-- VIEW 4: PERFIL -->
+        <section class="view is-hidden" id="view-profile" aria-label="Perfis e preferências">
           <div class="section-header">
-            <h2 class="section-title">Perfis Locais</h2>
+            <h2 class="section-title">Perfis</h2>
             <p class="section-subtitle">
-              Cada perfil tem suas próprias fontes, interesses, histórico e pesos do algoritmo — tudo salvo só no seu aparelho.
+              Cada perfil guarda suas fontes, salvos e preferências localmente.
             </p>
           </div>
 
           <div id="profiles-list" class="profiles-list"></div>
 
-          <form id="form-new-profile" class="editorial-box">
-            <label class="field-label" for="input-new-profile">Criar novo perfil</label>
+          <form id="form-new-profile" class="glass-card">
+            <label class="field-label" for="input-new-profile">Novo perfil</label>
             <div class="input-row">
               <input
                 type="text"
                 id="input-new-profile"
                 class="text-input"
-                placeholder="Ex: Finanças, Esportes, Maria..."
+                placeholder="Nome do perfil..."
                 required
               />
-              <button type="submit" id="btn-create-profile" class="primary-btn">Criar</button>
+              <button type="submit" id="btn-create-profile" class="primary-pill-btn">Criar</button>
             </div>
           </form>
 
           <div class="section-header">
-            <h2 class="section-title">Algoritmo deste Perfil</h2>
-            <p class="section-subtitle">
-              Ajuste como o Folio decide o que vai para a capa.
-            </p>
+            <h2 class="section-title">Ordenação</h2>
           </div>
 
-          <div class="editorial-box">
+          <div class="glass-card">
             <div class="slider-group">
               <div class="slider-header">
-                <label for="slider-corroboration">Cobertura em múltiplas fontes</label>
-                <span class="mono-meta" id="val-corroboration">1.0×</span>
+                <label for="slider-corroboration">Múltiplas fontes</label>
+                <span class="subtle-meta" id="val-corroboration">1.0×</span>
               </div>
               <input type="range" id="slider-corroboration" min="0" max="2" step="0.1" value="1" />
             </div>
 
             <div class="slider-group">
               <div class="slider-header">
-                <label for="slider-recency">Peso da novidade (tempo)</label>
-                <span class="mono-meta" id="val-recency">1.0×</span>
+                <label for="slider-recency">Novidade</label>
+                <span class="subtle-meta" id="val-recency">1.0×</span>
               </div>
               <input type="range" id="slider-recency" min="0.2" max="2" step="0.1" value="1" />
             </div>
 
             <div class="slider-group">
               <div class="slider-header">
-                <label for="slider-personalization">Personalização (interesses + histórico)</label>
-                <span class="mono-meta" id="val-personalization">1.0×</span>
+                <label for="slider-personalization">Personalização</label>
+                <span class="subtle-meta" id="val-personalization">1.0×</span>
               </div>
               <input type="range" id="slider-personalization" min="0" max="2" step="0.1" value="1" />
             </div>
 
             <div class="slider-group">
               <div class="slider-header">
-                <label for="slider-halflife">Meia-vida da notícia</label>
-                <span class="mono-meta" id="val-halflife">14h</span>
+                <label for="slider-halflife">Janela de tempo</label>
+                <span class="subtle-meta" id="val-halflife">14h</span>
               </div>
               <input type="range" id="slider-halflife" min="4" max="48" step="2" value="14" />
             </div>
 
-            <hr class="editorial-rule" />
+            <hr class="hairline" />
 
             <div class="keyword-block">
-              <label class="field-label" for="input-boost-keywords">
-                Palavras prioritárias (+ destaque, separadas por vírgula)
-              </label>
+              <label class="field-label" for="input-boost-keywords">Temas prioritários</label>
               <input
                 type="text"
                 id="input-boost-keywords"
                 class="text-input"
-                placeholder="Ex: ia, economia, saúde, energia"
+                placeholder="economia, brasil, tecnologia..."
               />
             </div>
 
             <div class="keyword-block">
-              <label class="field-label" for="input-mute-keywords">
-                Palavras silenciadas (ocultar da edição, separadas por vírgula)
-              </label>
+              <label class="field-label" for="input-mute-keywords">Silenciar termos</label>
               <input
                 type="text"
                 id="input-mute-keywords"
                 class="text-input"
-                placeholder="Ex: fofoca, aposta, horóscopo"
+                placeholder="fofoca, aposta..."
               />
             </div>
 
             <div class="learned-block">
-              <div class="toolbar-row">
-                <span class="field-label">Afinidades aprendidas</span>
-                <button type="button" id="btn-reset-affinity" class="ghost-btn">
-                  Limpar histórico
-                </button>
+              <div class="toolbar-row compact">
+                <span class="field-label">Interesses aprendidos</span>
+                <button type="button" id="btn-reset-affinity" class="text-btn">Limpar</button>
               </div>
               <div id="learned-tokens" class="token-chips"></div>
             </div>
@@ -335,46 +328,46 @@
             <h2 class="section-title">Leitura & Backup</h2>
           </div>
 
-          <div class="editorial-box">
+          <div class="glass-card">
             <label class="toggle-row">
               <span>
-                <strong>Tema Paper Black</strong>
-                <small>Fundo preto profundo para leitura noturna / OLED</small>
+                <strong>Paper Black</strong>
+                <small>Fundo preto profundo</small>
               </span>
               <input type="checkbox" id="toggle-dark-mode" />
             </label>
 
             <label class="toggle-row">
               <span>
-                <strong>Modo E-Ink (Texto Puro)</strong>
-                <small>Oculta fotos e animações — parece papel impresso</small>
+                <strong>Modo E-Ink</strong>
+                <small>Texto puro sem fotos</small>
               </span>
               <input type="checkbox" id="toggle-eink-mode" />
             </label>
 
             <label class="toggle-row">
               <span>
-                <strong>Ocultar notícias já lidas</strong>
-                <small>Mostra apenas o que você ainda não abriu</small>
+                <strong>Ocultar lidas</strong>
+                <small>Apenas notícias novas</small>
               </span>
               <input type="checkbox" id="toggle-hide-read" />
             </label>
 
             <label class="toggle-row">
               <span>
-                <strong>Tipografia ampliada</strong>
-                <small>Manchetes e resumos maiores para leitura confortável</small>
+                <strong>Texto maior</strong>
+                <small>Leitura ampliada</small>
               </span>
               <input type="checkbox" id="toggle-large-font" />
             </label>
 
-            <hr class="editorial-rule" />
+            <hr class="hairline" />
 
             <div class="toolbar-actions">
-              <button type="button" id="btn-export-json" class="secondary-btn">
-                Exportar backup JSON
+              <button type="button" id="btn-export-json" class="glass-btn small">
+                Exportar JSON
               </button>
-              <label class="secondary-btn file-btn" for="input-import-json">
+              <label class="glass-btn small file-btn" for="input-import-json">
                 Restaurar JSON
               </label>
               <input type="file" id="input-import-json" accept=".json" hidden />
@@ -383,62 +376,70 @@
         </section>
       </main>
 
-      <!-- Mobile Bottom Navigation -->
-      <nav class="bottom-nav" role="navigation" aria-label="Navegação principal">
-        <button type="button" class="nav-btn is-active" data-tab="edition" id="nav-edition">
-          <span class="nav-icon" aria-hidden="true">▤</span>
-          <span>Edição</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="sources" id="nav-sources">
-          <span class="nav-icon" aria-hidden="true">◎</span>
-          <span>Fontes</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="saved" id="nav-saved">
-          <span class="nav-icon" aria-hidden="true">⚑</span>
-          <span>Salvos</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="profile" id="nav-profile">
-          <span class="nav-icon" aria-hidden="true">◈</span>
-          <span>Perfil</span>
-        </button>
-      </nav>
+      <!-- Floating Liquid Glass Bottom Dock -->
+      <div class="dock-wrap">
+        <nav class="glass-dock" role="navigation" aria-label="Navegação">
+          <button type="button" class="nav-btn is-active" data-tab="edition" id="nav-edition">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+            <span>Edição</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="sources" id="nav-sources">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>
+            <span>Fontes</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="saved" id="nav-saved">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4V4Z"/></svg>
+            <span>Salvos</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="profile" id="nav-profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            <span>Perfil</span>
+          </button>
+        </nav>
+      </div>
     </div>
 
-    <!-- Editorial Reader & Coverage Sheet Modal -->
+    <!-- Liquid Glass Reader Sheet -->
     <div class="sheet-backdrop is-hidden" id="story-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <article class="story-sheet" id="story-sheet">
+      <article class="glass-sheet" id="story-sheet">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
-          <span class="mono-meta" id="sheet-meta"></span>
-          <button type="button" id="btn-close-sheet" class="icon-btn" aria-label="Fechar">✕</button>
+          <span class="subtle-meta" id="sheet-meta"></span>
+          <button type="button" id="btn-close-sheet" class="glass-icon-btn small" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <h2 class="sheet-title" id="sheet-title"></h2>
         <p class="sheet-summary" id="sheet-summary"></p>
 
         <div class="sheet-actions">
-          <a id="sheet-open-link" class="primary-btn" target="_blank" rel="noopener noreferrer">
-            Ler matéria original ↗
+          <a id="sheet-open-link" class="primary-pill-btn" target="_blank" rel="noopener noreferrer">
+            Ler matéria ↗
           </a>
-          <button type="button" id="sheet-btn-save" class="secondary-btn">Salvar</button>
-          <button type="button" id="sheet-btn-up" class="icon-btn" title="Mais como isso" aria-label="Mais como isso">↑</button>
-          <button type="button" id="sheet-btn-down" class="icon-btn" title="Menos como isso" aria-label="Menos como isso">↓</button>
+          <button type="button" id="sheet-btn-save" class="glass-btn">Salvar</button>
+          <button type="button" id="sheet-btn-up" class="glass-icon-btn" title="Mais como isso" aria-label="Mais como isso">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
+          </button>
+          <button type="button" id="sheet-btn-down" class="glass-icon-btn" title="Menos como isso" aria-label="Menos como isso">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>
+          </button>
         </div>
 
         <div class="sheet-section" id="sheet-coverage-section">
-          <h3 class="sheet-section-title">Cobertura em outras fontes</h3>
+          <h3 class="sheet-section-title">Outras fontes</h3>
           <div id="sheet-coverage-list" class="coverage-list"></div>
         </div>
 
-        <div class="sheet-section" id="sheet-score-section">
-          <h3 class="sheet-section-title">Por que o algoritmo destacou</h3>
+        <details class="sheet-details" id="sheet-score-section">
+          <summary class="sheet-details-summary">Detalhes da relevância</summary>
           <div id="sheet-score-breakdown" class="score-breakdown"></div>
-        </div>
+        </details>
       </article>
     </div>
 
-    <!-- Toast Notification -->
-    <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
+    <!-- Liquid Glass Toast -->
+    <div class="glass-toast is-hidden" id="toast" role="status" aria-live="polite"></div>
 
     <script type="module" src="/js/app.js"></script>
   </body>

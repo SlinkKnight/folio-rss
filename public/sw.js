@@ -1,4 +1,4 @@
-const CACHE_NAME = "folio-shell-v2";
+const CACHE_NAME = "folio-shell-v3";
 const SHELL_ASSETS = [
   "/",
   "/styles.css",

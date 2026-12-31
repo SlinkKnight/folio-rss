@@ -18,15 +18,14 @@ import {
   toggleSaveItem,
 } from "./store.js";
 
-// Application runtime state
+// Runtime state
 let appState = loadState();
 let feedCache = loadFeedCache();
 let currentTab = "edition";
-let currentMode = "for-you"; // "for-you" | "top" | "latest"
+let currentMode = "for-you";
 let currentCategory = "Todas";
 let searchQuery = "";
 let isLoading = false;
-let lastFetchedAt = null;
 let rankedClusters = [];
 let activeSheetCluster = null;
 
@@ -48,16 +47,13 @@ const els = {
   btnSearchClear: document.getElementById("btn-search-clear"),
   categoryStrip: document.getElementById("category-strip"),
   statusBar: document.getElementById("status-bar"),
-  editionMetaLine: document.getElementById("edition-meta-line"),
   feedContainer: document.getElementById("feed-container"),
-  // Views
   views: {
     edition: document.getElementById("view-edition"),
     sources: document.getElementById("view-sources"),
     saved: document.getElementById("view-saved"),
     profile: document.getElementById("view-profile"),
   },
-  // Sources view
   formAddSource: document.getElementById("form-add-source"),
   inputSourceUrl: document.getElementById("input-source-url"),
   inputSourceName: document.getElementById("input-source-name"),
@@ -69,9 +65,7 @@ const els = {
   sourcesList: document.getElementById("sources-list"),
   inputImportOpml: document.getElementById("input-import-opml"),
   btnExportOpml: document.getElementById("btn-export-opml"),
-  // Saved view
   savedList: document.getElementById("saved-list"),
-  // Profile view
   profilesList: document.getElementById("profiles-list"),
   formNewProfile: document.getElementById("form-new-profile"),
   inputNewProfile: document.getElementById("input-new-profile"),
@@ -93,7 +87,6 @@ const els = {
   toggleLargeFont: document.getElementById("toggle-large-font"),
   btnExportJson: document.getElementById("btn-export-json"),
   inputImportJson: document.getElementById("input-import-json"),
-  // Story sheet
   sheetBackdrop: document.getElementById("story-sheet-backdrop"),
   btnCloseSheet: document.getElementById("btn-close-sheet"),
   sheetMeta: document.getElementById("sheet-meta"),
@@ -125,7 +118,7 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     els.toast.classList.add("is-hidden");
-  }, 2600);
+  }, 2400);
 }
 
 function setStatus(message) {
@@ -145,7 +138,7 @@ function applyAppearance() {
   els.html.setAttribute("data-font-size", fontSize || "normal");
   els.metaThemeColor.setAttribute(
     "content",
-    theme === "paper-black" ? "#0A0A09" : "#F6F4EE",
+    theme === "paper-black" ? "#000000" : "#F7F7F5",
   );
 }
 
@@ -155,7 +148,9 @@ function formatEditionDate() {
     day: "2-digit",
     month: "short",
   }).format(now);
-  els.editionDate.textContent = formatted.replace(/\./g, "").replace(/\s+de\s+/i, " ");
+  els.editionDate.textContent = formatted
+    .replace(/\./g, "")
+    .replace(/\s+de\s+/i, " ");
 }
 
 function renderHeaderProfile() {
@@ -208,7 +203,7 @@ function renderCategoryStrip() {
 }
 
 // --------------------------------------------------------------------------
-// Feed Fetching & Ranking Pipeline
+// Feed Fetching & Ranking
 // --------------------------------------------------------------------------
 async function refreshFeeds(forceRefresh = false) {
   const profile = getActiveProfile(appState);
@@ -223,13 +218,10 @@ async function refreshFeeds(forceRefresh = false) {
   isLoading = true;
   els.refreshIcon.classList.add("is-spinning");
 
-  // Show cached feed immediately if available while refreshing in background
   recomputeRanking();
   if (rankedClusters.length === 0) {
     renderSkeletons();
   }
-
-  setStatus(`Buscando ${activeSources.length} fontes RSS...`);
 
   try {
     const res = await fetch("/api/rss/batch", {
@@ -241,13 +233,10 @@ async function refreshFeeds(forceRefresh = false) {
       }),
     });
 
-    if (!res.ok) {
-      throw new Error(`Erro HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const data = await res.json();
     let okCount = 0;
-    let failCount = 0;
 
     for (const item of data.results || []) {
       if (item.ok && item.feed) {
@@ -257,30 +246,20 @@ async function refreshFeeds(forceRefresh = false) {
           title: item.feed.title,
           items: item.feed.items || [],
         };
-      } else {
-        failCount++;
       }
     }
 
     saveFeedCache(feedCache);
-    lastFetchedAt = new Date();
     recomputeRanking();
     renderFeed();
-
-    if (failCount > 0) {
-      setStatus(
-        `${okCount} fontes atualizadas · ${failCount} indisponíveis no momento`,
-      );
-      setTimeout(() => setStatus(""), 4500);
-    } else {
-      setStatus("");
-      if (forceRefresh) showToast(`Edição atualizada (${okCount} fontes)`);
+    setStatus("");
+    if (forceRefresh) showToast(`Atualizado (${okCount} fontes)`);
+  } catch {
+    recomputeRanking();
+    renderFeed();
+    if (rankedClusters.length === 0) {
+      setStatus("Sem conexão no momento.");
     }
-  } catch (err) {
-    console.error("Erro ao atualizar feeds:", err);
-    setStatus("Sem conexão com o servidor RSS. Exibindo cache local.");
-    recomputeRanking();
-    renderFeed();
   } finally {
     isLoading = false;
     els.refreshIcon.classList.remove("is-spinning");
@@ -326,11 +305,10 @@ function renderSkeletons() {
 
 function renderFeed() {
   const profile = getActiveProfile(appState);
-  const savedIds = new Set(profile.savedItems.map((s) => s.id));
   const hideRead = Boolean(appState.settings.hideRead);
   const q = normalizeText(searchQuery).trim();
 
-  let visible = rankedClusters.filter((c) => {
+  const visible = rankedClusters.filter((c) => {
     if (hideRead && c.isRead) return false;
     if (currentCategory !== "Todas") {
       const hasCat =
@@ -347,50 +325,32 @@ function renderFeed() {
     return true;
   });
 
-  const multiSourceCount = visible.filter((c) => c.sourceCount > 1).length;
-  const modeLabel =
-    currentMode === "for-you"
-      ? "Algoritmo Para Você"
-      : currentMode === "top"
-        ? "Mais Importantes"
-        : "Ordem Cronológica";
-
-  els.editionMetaLine.innerHTML = `
-    <span>${modeLabel} · ${visible.length} histórias</span>
-    <span>${multiSourceCount > 0 ? `${multiSourceCount} em múltiplas fontes` : lastFetchedAt ? `Atualizado ${lastFetchedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
-  `;
-
   if (visible.length === 0) {
     els.feedContainer.innerHTML = `
       <div class="empty-state">
-        <h3>Nenhuma notícia nesta seleção</h3>
+        <h3>Nada por aqui</h3>
         <p>${
           profile.sources.length === 0
-            ? "Adicione fontes RSS na aba Fontes para montar sua edição."
-            : "Tente limpar a busca, trocar de editoria ou tocar em ↻ para atualizar."
+            ? "Adicione suas fontes RSS na aba Fontes."
+            : "Tente outra editoria ou limpe a busca."
         }</p>
       </div>
     `;
     return;
   }
 
-  const html = visible
+  els.feedContainer.innerHTML = visible
     .slice(0, 60)
     .map((cluster, idx) => {
-      const { lead, related, sourceCount, ageHours, score, isRead, isBreaking, matchedBoosts } =
-        cluster;
-      const isSaved = savedIds.has(lead.id);
-      const fb = profile.feedback[lead.id];
-      const rankStr = String(idx + 1).padStart(2, "0");
+      const { lead, related, sourceCount, ageHours, isRead } = cluster;
 
       if (idx === 0 && !q) {
         return `
           <article class="lead-story ${isRead ? "is-read" : ""}" data-cluster-id="${escapeHtml(cluster.id)}">
-            <div class="lead-kicker-row">
-              <span class="kicker ${isBreaking ? "kicker-breaking" : ""}">
-                ${isBreaking ? "● Destaque agora · " : "Manchete · "}${escapeHtml(lead.sourceName)} · ${formatAgeShort(ageHours)}
-              </span>
-              <span class="score-tag" title="Pontuação do algoritmo">IDX ${score}</span>
+            <div class="story-meta">
+              <span class="source-label">${escapeHtml(lead.sourceName)}</span>
+              <span>·</span>
+              <span>${formatAgeShort(ageHours)}</span>
             </div>
 
             <h2 class="lead-headline">${escapeHtml(lead.title)}</h2>
@@ -403,26 +363,11 @@ function renderFeed() {
 
             ${lead.summary ? `<p class="lead-summary">${escapeHtml(lead.summary)}</p>` : ""}
 
-            <div class="story-footer">
-              <div class="story-badges">
-                ${
-                  sourceCount > 1
-                    ? `<span class="coverage-badge">▤ Coberto por ${sourceCount} fontes</span>`
-                    : `<span class="mono-meta">${escapeHtml(lead.sourceCategory)}</span>`
-                }
-                ${
-                  matchedBoosts.length > 0
-                    ? `<span class="boost-badge">+ ${escapeHtml(matchedBoosts[0])}</span>`
-                    : ""
-                }
-              </div>
-
-              <div class="story-quick-actions">
-                <button type="button" class="mini-btn ${fb === "up" ? "is-active" : ""}" data-action="up" data-id="${escapeHtml(cluster.id)}" title="Mais como isso">↑</button>
-                <button type="button" class="mini-btn ${fb === "down" ? "is-active" : ""}" data-action="down" data-id="${escapeHtml(cluster.id)}" title="Menos como isso">↓</button>
-                <button type="button" class="mini-btn ${isSaved ? "is-active" : ""}" data-action="save" data-id="${escapeHtml(cluster.id)}" title="Salvar">${isSaved ? "⚑" : "⚐"}</button>
-              </div>
-            </div>
+            ${
+              sourceCount > 1
+                ? `<span class="coverage-pill">${sourceCount} fontes</span>`
+                : ""
+            }
 
             ${
               related.length > 0
@@ -432,8 +377,7 @@ function renderFeed() {
                       .map(
                         (r) => `
                         <div class="related-inline-item">
-                          <span class="related-inline-source">${escapeHtml(r.sourceName)}</span>
-                          <span>${escapeHtml(r.title)}</span>
+                          <span class="related-inline-source">${escapeHtml(r.sourceName)}</span>${escapeHtml(r.title)}
                         </div>
                       `,
                       )
@@ -449,35 +393,18 @@ function renderFeed() {
         <article class="story-row ${isRead ? "is-read" : ""}" data-cluster-id="${escapeHtml(cluster.id)}">
           <div class="story-grid">
             <div class="story-body">
-              <div class="story-meta-top">
-                <span class="rank-num">${rankStr}</span>
+              <div class="story-meta">
                 <span class="source-label">${escapeHtml(lead.sourceName)}</span>
-                <span>· ${formatAgeShort(ageHours)}</span>
-                <span>· IDX ${score}</span>
+                <span>·</span>
+                <span>${formatAgeShort(ageHours)}</span>
               </div>
               <h3 class="story-headline">${escapeHtml(lead.title)}</h3>
               ${lead.summary ? `<p class="story-excerpt">${escapeHtml(lead.summary)}</p>` : ""}
-
-              <div class="story-footer">
-                <div class="story-badges">
-                  ${
-                    sourceCount > 1
-                      ? `<span class="coverage-badge">▤ ${sourceCount} fontes</span>`
-                      : `<span class="mono-meta">${escapeHtml(lead.sourceCategory)}</span>`
-                  }
-                  ${
-                    matchedBoosts.length > 0
-                      ? `<span class="boost-badge">+ ${escapeHtml(matchedBoosts[0])}</span>`
-                      : ""
-                  }
-                </div>
-
-                <div class="story-quick-actions">
-                  <button type="button" class="mini-btn ${fb === "up" ? "is-active" : ""}" data-action="up" data-id="${escapeHtml(cluster.id)}" title="Mais como isso">↑</button>
-                  <button type="button" class="mini-btn ${fb === "down" ? "is-active" : ""}" data-action="down" data-id="${escapeHtml(cluster.id)}" title="Menos como isso">↓</button>
-                  <button type="button" class="mini-btn ${isSaved ? "is-active" : ""}" data-action="save" data-id="${escapeHtml(cluster.id)}" title="Salvar">${isSaved ? "⚑" : "⚐"}</button>
-                </div>
-              </div>
+              ${
+                sourceCount > 1
+                  ? `<span class="coverage-pill">${sourceCount} fontes</span>`
+                  : ""
+              }
             </div>
 
             ${
@@ -490,12 +417,10 @@ function renderFeed() {
       `;
     })
     .join("");
-
-  els.feedContainer.innerHTML = html;
 }
 
 // --------------------------------------------------------------------------
-// Story Sheet Modal
+// Liquid Glass Reader Sheet
 // --------------------------------------------------------------------------
 function openStorySheet(clusterId) {
   const cluster = rankedClusters.find((c) => c.id === clusterId);
@@ -511,13 +436,13 @@ function openStorySheet(clusterId) {
   const isSaved = profile.savedItems.some((s) => s.id === cluster.lead.id);
   const fb = profile.feedback[cluster.lead.id];
 
-  els.sheetMeta.textContent = `${cluster.lead.sourceName} · ${cluster.lead.sourceCategory} · há ${formatAgeShort(cluster.ageHours)} · IDX ${cluster.score}`;
+  els.sheetMeta.textContent = `${cluster.lead.sourceName} · há ${formatAgeShort(cluster.ageHours)}`;
   els.sheetTitle.textContent = cluster.lead.title;
   els.sheetSummary.textContent =
-    cluster.lead.summary || "Resumo não fornecido pelo feed RSS. Abra a matéria original para leitura completa.";
+    cluster.lead.summary || "Toque em Ler matéria para abrir o texto completo.";
   els.sheetOpenLink.href = cluster.lead.link;
 
-  els.sheetBtnSave.textContent = isSaved ? "Salvo ✓" : "Salvar";
+  els.sheetBtnSave.textContent = isSaved ? "Salvo" : "Salvar";
   els.sheetBtnUp.classList.toggle("is-active", fb === "up");
   els.sheetBtnDown.classList.toggle("is-active", fb === "down");
 
@@ -562,19 +487,19 @@ function closeStorySheet() {
 // --------------------------------------------------------------------------
 function renderSourcesView() {
   const profile = getActiveProfile(appState);
-  els.sourcesCountLabel.textContent = `${profile.sources.length} fontes em "${profile.name}"`;
+  els.sourcesCountLabel.textContent = `${profile.sources.length} fontes`;
 
   if (profile.sources.length === 0) {
     els.sourcesList.innerHTML = `
       <div class="empty-state">
-        <h3>Nenhuma fonte cadastrada</h3>
+        <h3>Nenhuma fonte</h3>
         <p>Adicione um feed RSS acima ou importe um arquivo OPML.</p>
       </div>
     `;
     return;
   }
 
-  const weightLabels = { 1: "Baixo", 2: "Normal", 3: "Alto" };
+  const weightLabels = { 1: "Baixa", 2: "Normal", 3: "Alta" };
 
   els.sourcesList.innerHTML = profile.sources
     .map(
@@ -588,13 +513,13 @@ function renderSourcesView() {
           <div class="source-url">${escapeHtml(src.url)}</div>
         </div>
         <div class="source-controls">
-          <button type="button" class="weight-btn" data-src-action="weight" data-id="${escapeHtml(src.id)}" title="Mudar peso no algoritmo">
-            Peso: ${weightLabels[src.weight || 2]}
+          <button type="button" class="glass-btn small" data-src-action="weight" data-id="${escapeHtml(src.id)}">
+            ${weightLabels[src.weight || 2]}
           </button>
-          <button type="button" class="ghost-btn" data-src-action="toggle" data-id="${escapeHtml(src.id)}">
-            ${src.enabled ? "Ativa" : "Pausada"}
+          <button type="button" class="glass-btn small" data-src-action="toggle" data-id="${escapeHtml(src.id)}">
+            ${src.enabled ? "Ativa" : "Off"}
           </button>
-          <button type="button" class="ghost-btn danger-text" data-src-action="delete" data-id="${escapeHtml(src.id)}" aria-label="Remover fonte">
+          <button type="button" class="text-btn danger-text" data-src-action="delete" data-id="${escapeHtml(src.id)}" aria-label="Remover">
             ✕
           </button>
         </div>
@@ -607,11 +532,11 @@ function renderSourcesView() {
 async function handleDiscoverFeed() {
   const raw = els.inputSourceUrl.value.trim();
   if (!raw) {
-    showToast("Digite o endereço de um site ou feed primeiro.");
+    showToast("Digite o endereço de um site ou feed.");
     return;
   }
 
-  els.btnDiscoverFeed.textContent = "Buscando...";
+  els.btnDiscoverFeed.textContent = "...";
   els.btnDiscoverFeed.disabled = true;
   els.discoveredFeeds.classList.add("is-hidden");
 
@@ -619,7 +544,7 @@ async function handleDiscoverFeed() {
     const res = await fetch(`/api/discover?url=${encodeURIComponent(raw)}`);
     const data = await res.json();
     if (!data.ok || !data.feeds || data.feeds.length === 0) {
-      showToast(data.error || "Nenhum feed RSS encontrado neste endereço.");
+      showToast(data.error || "Nenhum feed encontrado.");
       return;
     }
 
@@ -628,7 +553,7 @@ async function handleDiscoverFeed() {
       if (!els.inputSourceName.value.trim()) {
         els.inputSourceName.value = data.feeds[0].title;
       }
-      showToast("Feed RSS detectado!");
+      showToast("Feed detectado");
       return;
     }
 
@@ -638,7 +563,7 @@ async function handleDiscoverFeed() {
         (f) => `
         <div class="discovered-item">
           <span>${escapeHtml(f.title)}</span>
-          <button type="button" class="ghost-btn" data-pick-url="${escapeHtml(f.url)}" data-pick-title="${escapeHtml(f.title)}">
+          <button type="button" class="glass-btn small" data-pick-url="${escapeHtml(f.url)}" data-pick-title="${escapeHtml(f.title)}">
             Usar
           </button>
         </div>
@@ -663,7 +588,7 @@ function renderSavedView() {
     els.savedList.innerHTML = `
       <div class="empty-state">
         <h3>Nenhum artigo salvo</h3>
-        <p>Toque em ⚐ em qualquer notícia para guardar para ler depois.</p>
+        <p>Abra qualquer notícia e toque em Salvar.</p>
       </div>
     `;
     return;
@@ -673,9 +598,10 @@ function renderSavedView() {
     .map(
       (item) => `
       <article class="story-row">
-        <div class="story-meta-top">
+        <div class="story-meta">
           <span class="source-label">${escapeHtml(item.sourceName)}</span>
-          <span>· ${escapeHtml(item.category || "Geral")}</span>
+          <span>·</span>
+          <span>${new Date(item.savedAt).toLocaleDateString("pt-BR")}</span>
         </div>
         <h3 class="story-headline">
           <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">
@@ -683,10 +609,7 @@ function renderSavedView() {
           </a>
         </h3>
         ${item.summary ? `<p class="story-excerpt">${escapeHtml(item.summary)}</p>` : ""}
-        <div class="story-footer">
-          <span class="mono-meta">Salvo em ${new Date(item.savedAt).toLocaleDateString("pt-BR")}</span>
-          <button type="button" class="ghost-btn danger-text" data-remove-saved="${escapeHtml(item.id)}">Remover</button>
-        </div>
+        <button type="button" class="text-btn danger-text" style="padding-left:0;" data-remove-saved="${escapeHtml(item.id)}">Remover</button>
       </article>
     `,
     )
@@ -694,7 +617,7 @@ function renderSavedView() {
 }
 
 // --------------------------------------------------------------------------
-// Profile & Algorithm View
+// Profile View
 // --------------------------------------------------------------------------
 function renderProfileView() {
   const active = getActiveProfile(appState);
@@ -709,17 +632,17 @@ function renderProfileView() {
             <span class="source-name">${escapeHtml(p.name)}</span>
             ${p.id === active.id ? `<span class="source-cat-tag">Ativo</span>` : ""}
           </div>
-          <div class="source-url">${p.sources.length} fontes · ${p.savedItems.length} salvos · ${Object.keys(p.affinities || {}).length} sinais aprendidos</div>
+          <div class="source-url">${p.sources.length} fontes · ${p.savedItems.length} salvos</div>
         </div>
         <div class="source-controls">
           ${
             p.id !== active.id
-              ? `<button type="button" class="secondary-btn" data-prof-action="switch" data-id="${escapeHtml(p.id)}">Usar</button>`
+              ? `<button type="button" class="glass-btn small" data-prof-action="switch" data-id="${escapeHtml(p.id)}">Usar</button>`
               : ""
           }
           ${
             appState.profiles.length > 1
-              ? `<button type="button" class="ghost-btn danger-text" data-prof-action="delete" data-id="${escapeHtml(p.id)}" aria-label="Excluir perfil">✕</button>`
+              ? `<button type="button" class="text-btn danger-text" data-prof-action="delete" data-id="${escapeHtml(p.id)}" aria-label="Excluir">✕</button>`
               : ""
           }
         </div>
@@ -728,7 +651,6 @@ function renderProfileView() {
     )
     .join("");
 
-  // Tuning sliders
   const t = active.tuning;
   els.sliderCorroboration.value = t.corroboration;
   els.valCorroboration.textContent = `${Number(t.corroboration).toFixed(1)}×`;
@@ -739,27 +661,21 @@ function renderProfileView() {
   els.sliderHalflife.value = t.halfLifeHours;
   els.valHalflife.textContent = `${t.halfLifeHours}h`;
 
-  // Keywords
   els.inputBoostKeywords.value = (active.boostKeywords || []).join(", ");
   els.inputMuteKeywords.value = (active.muteKeywords || []).join(", ");
 
-  // Learned tokens
   const topTokens = Object.entries(active.affinities || {})
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .slice(0, 16);
+    .slice(0, 14);
 
   if (topTokens.length === 0) {
-    els.learnedTokens.innerHTML = `<span class="mono-meta">Leia, salve ou avalie notícias (↑/↓) para o algoritmo aprender seu perfil.</span>`;
+    els.learnedTokens.innerHTML = `<span class="subtle-meta">Aprende conforme você lê e salva notícias.</span>`;
   } else {
     els.learnedTokens.innerHTML = topTokens
-      .map(
-        ([tok, val]) =>
-          `<span class="token-chip">${escapeHtml(tok)} ${val > 0 ? `+${val}` : val}</span>`,
-      )
+      .map(([tok]) => `<span class="token-chip">${escapeHtml(tok)}</span>`)
       .join("");
   }
 
-  // Settings toggles
   els.toggleDarkMode.checked = appState.settings.theme === "paper-black";
   els.toggleEinkMode.checked = Boolean(appState.settings.einkMode);
   els.toggleHideRead.checked = Boolean(appState.settings.hideRead);
@@ -777,18 +693,15 @@ function downloadFile(filename, content, mimeType) {
 }
 
 // --------------------------------------------------------------------------
-// Event Wiring
+// Events
 // --------------------------------------------------------------------------
 function bindEvents() {
-  // Bottom Nav
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Quick Profile pill -> jump to profile tab
   els.btnProfilePill.addEventListener("click", () => switchTab("profile"));
 
-  // Theme toggle (Paper White <-> Paper Black)
   els.btnThemeToggle.addEventListener("click", () => {
     appState.settings.theme =
       appState.settings.theme === "paper-white" ? "paper-black" : "paper-white";
@@ -796,16 +709,14 @@ function bindEvents() {
     applyAppearance();
     if (currentTab === "profile") renderProfileView();
     showToast(
-      appState.settings.theme === "paper-black" ? "Tema Paper Black" : "Tema Paper White",
+      appState.settings.theme === "paper-black" ? "Paper Black" : "Paper White",
     );
   });
 
-  // Refresh button
   els.btnRefresh.addEventListener("click", () => {
     if (!isLoading) refreshFeeds(true);
   });
 
-  // Mode tabs (Para Você / Principais / Recentes)
   document.querySelectorAll(".mode-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       currentMode = tab.dataset.mode;
@@ -819,11 +730,11 @@ function bindEvents() {
     });
   });
 
-  // Search toggle & input
   els.btnSearchToggle.addEventListener("click", () => {
-    const open = els.searchDrawer.classList.toggle("is-hidden");
-    els.btnSearchToggle.classList.toggle("is-active", !open);
-    if (!open) els.inputSearch.focus();
+    if (currentTab !== "edition") switchTab("edition");
+    const hidden = els.searchDrawer.classList.toggle("is-hidden");
+    els.btnSearchToggle.classList.toggle("is-active", !hidden);
+    if (!hidden) els.inputSearch.focus();
   });
 
   els.inputSearch.addEventListener("input", () => {
@@ -837,7 +748,6 @@ function bindEvents() {
     renderFeed();
   });
 
-  // Category strip
   els.categoryStrip.addEventListener("click", (e) => {
     const btn = e.target.closest(".cat-chip");
     if (!btn) return;
@@ -846,48 +756,11 @@ function bindEvents() {
     renderFeed();
   });
 
-  // Feed item clicks & quick actions
   els.feedContainer.addEventListener("click", (e) => {
-    const actionBtn = e.target.closest("[data-action]");
-    if (actionBtn) {
-      e.stopPropagation();
-      const action = actionBtn.dataset.action;
-      const cluster = rankedClusters.find((c) => c.id === actionBtn.dataset.id);
-      if (!cluster) return;
-      const profile = getActiveProfile(appState);
-
-      if (action === "save") {
-        const saved = toggleSaveItem(profile, cluster.lead, cluster.lead.allTokens);
-        showToast(saved ? "Salvo para ler depois" : "Removido dos salvos");
-      } else if (action === "up" || action === "down") {
-        const next = setItemFeedback(
-          profile,
-          cluster.lead.id,
-          action,
-          cluster.lead.allTokens,
-        );
-        showToast(
-          next === "up"
-            ? "Algoritmo ajustado: mais notícias assim"
-            : next === "down"
-              ? "Algoritmo ajustado: menos notícias assim"
-              : "Avaliação removida",
-        );
-      }
-
-      saveState(appState);
-      recomputeRanking();
-      renderFeed();
-      return;
-    }
-
     const article = e.target.closest("[data-cluster-id]");
-    if (article) {
-      openStorySheet(article.dataset.clusterId);
-    }
+    if (article) openStorySheet(article.dataset.clusterId);
   });
 
-  // Story Sheet events
   els.btnCloseSheet.addEventListener("click", closeStorySheet);
   els.sheetBackdrop.addEventListener("click", (e) => {
     if (e.target === els.sheetBackdrop) closeStorySheet();
@@ -907,9 +780,8 @@ function bindEvents() {
       activeSheetCluster.lead.allTokens,
     );
     saveState(appState);
-    els.sheetBtnSave.textContent = saved ? "Salvo ✓" : "Salvar";
-    renderFeed();
-    showToast(saved ? "Salvo para ler depois" : "Removido dos salvos");
+    els.sheetBtnSave.textContent = saved ? "Salvo" : "Salvar";
+    showToast(saved ? "Salvo" : "Removido dos salvos");
   });
 
   els.sheetBtnUp.addEventListener("click", () => {
@@ -926,6 +798,7 @@ function bindEvents() {
     els.sheetBtnDown.classList.remove("is-active");
     recomputeRanking();
     renderFeed();
+    if (next === "up") showToast("Mais notícias como esta");
   });
 
   els.sheetBtnDown.addEventListener("click", () => {
@@ -942,9 +815,9 @@ function bindEvents() {
     els.sheetBtnUp.classList.remove("is-active");
     recomputeRanking();
     renderFeed();
+    if (next === "down") showToast("Menos notícias como esta");
   });
 
-  // Sources View events
   els.btnDiscoverFeed.addEventListener("click", handleDiscoverFeed);
 
   els.discoveredFeeds.addEventListener("click", (e) => {
@@ -964,7 +837,7 @@ function bindEvents() {
     const weight = Number(els.selectSourceWeight.value) || 2;
 
     if (profile.sources.some((s) => s.url === url)) {
-      showToast("Essa fonte já está cadastrada neste perfil.");
+      showToast("Fonte já cadastrada.");
       return;
     }
 
@@ -982,7 +855,7 @@ function bindEvents() {
     els.discoveredFeeds.classList.add("is-hidden");
     renderSourcesView();
     renderCategoryStrip();
-    showToast(`Fonte "${name}" adicionada`);
+    showToast(`Fonte ${name} adicionada`);
     refreshFeeds(false);
   });
 
@@ -994,13 +867,11 @@ function bindEvents() {
     if (!src) return;
 
     const action = btn.dataset.srcAction;
-    if (action === "toggle") {
-      src.enabled = !src.enabled;
-    } else if (action === "weight") {
-      src.weight = src.weight === 3 ? 1 : (src.weight || 2) + 1;
-    } else if (action === "delete") {
+    if (action === "toggle") src.enabled = !src.enabled;
+    else if (action === "weight") src.weight = src.weight === 3 ? 1 : (src.weight || 2) + 1;
+    else if (action === "delete") {
       profile.sources = profile.sources.filter((s) => s.id !== src.id);
-      showToast(`Fonte "${src.name}" removida`);
+      showToast(`Removida: ${src.name}`);
     }
 
     saveState(appState);
@@ -1009,7 +880,6 @@ function bindEvents() {
     recomputeRanking();
   });
 
-  // OPML Import / Export
   els.btnExportOpml.addEventListener("click", () => {
     const profile = getActiveProfile(appState);
     const xml = exportProfileToOpml(profile);
@@ -1025,8 +895,7 @@ function bindEvents() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      const imported = parseOpml(text);
+      const imported = parseOpml(await file.text());
       const profile = getActiveProfile(appState);
       const existingUrls = new Set(profile.sources.map((s) => s.url));
       let added = 0;
@@ -1040,16 +909,15 @@ function bindEvents() {
       saveState(appState);
       renderSourcesView();
       renderCategoryStrip();
-      showToast(`${added} fontes importadas via OPML`);
+      showToast(`${added} fontes importadas`);
       if (added > 0) refreshFeeds(false);
     } catch (err) {
-      showToast(err.message || "Falha ao ler arquivo OPML");
+      showToast(err.message || "OPML inválido");
     } finally {
       e.target.value = "";
     }
   });
 
-  // Saved View remove
   els.savedList.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-remove-saved]");
     if (!btn) return;
@@ -1059,10 +927,9 @@ function bindEvents() {
     );
     saveState(appState);
     renderSavedView();
-    showToast("Removido dos salvos");
+    showToast("Removido");
   });
 
-  // Profile View: switch / delete / create
   els.profilesList.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-prof-action]");
     if (!btn) return;
@@ -1076,7 +943,7 @@ function bindEvents() {
       renderHeaderProfile();
       renderCategoryStrip();
       renderProfileView();
-      showToast(`Perfil alterado para ${getActiveProfile(appState).name}`);
+      showToast(getActiveProfile(appState).name);
       refreshFeeds(false);
     } else if (action === "delete" && appState.profiles.length > 1) {
       appState.profiles = appState.profiles.filter((p) => p.id !== id);
@@ -1104,18 +971,16 @@ function bindEvents() {
     renderHeaderProfile();
     renderCategoryStrip();
     renderProfileView();
-    showToast(`Perfil "${name}" criado e ativado`);
+    showToast(`Perfil ${name}`);
     refreshFeeds(false);
   });
 
-  // Algorithm sliders
   const bindSlider = (el, key, labelEl, suffix) => {
     el.addEventListener("input", () => {
       const profile = getActiveProfile(appState);
       const val = Number(el.value);
       profile.tuning[key] = val;
-      labelEl.textContent =
-        suffix === "h" ? `${val}h` : `${val.toFixed(1)}×`;
+      labelEl.textContent = suffix === "h" ? `${val}h` : `${val.toFixed(1)}×`;
       saveState(appState);
       recomputeRanking();
     });
@@ -1125,7 +990,6 @@ function bindEvents() {
   bindSlider(els.sliderPersonalization, "personalization", els.valPersonalization, "×");
   bindSlider(els.sliderHalflife, "halfLifeHours", els.valHalflife, "h");
 
-  // Boost / Mute keywords
   const parseKeywords = (raw) =>
     raw
       .split(",")
@@ -1137,7 +1001,6 @@ function bindEvents() {
     profile.boostKeywords = parseKeywords(els.inputBoostKeywords.value);
     saveState(appState);
     recomputeRanking();
-    showToast("Palavras prioritárias atualizadas");
   });
 
   els.inputMuteKeywords.addEventListener("change", () => {
@@ -1145,7 +1008,6 @@ function bindEvents() {
     profile.muteKeywords = parseKeywords(els.inputMuteKeywords.value);
     saveState(appState);
     recomputeRanking();
-    showToast("Palavras silenciadas atualizadas");
   });
 
   els.btnResetAffinity.addEventListener("click", () => {
@@ -1155,10 +1017,9 @@ function bindEvents() {
     saveState(appState);
     renderProfileView();
     recomputeRanking();
-    showToast("Histórico de afinidade zerado");
+    showToast("Histórico limpo");
   });
 
-  // Reading & Appearance toggles
   els.toggleDarkMode.addEventListener("change", () => {
     appState.settings.theme = els.toggleDarkMode.checked ? "paper-black" : "paper-white";
     saveState(appState);
@@ -1183,14 +1044,13 @@ function bindEvents() {
     applyAppearance();
   });
 
-  // Full JSON Backup Export / Import
   els.btnExportJson.addEventListener("click", () => {
     downloadFile(
       `folio-backup-${new Date().toISOString().slice(0, 10)}.json`,
       JSON.stringify(appState, null, 2),
       "application/json",
     );
-    showToast("Backup JSON exportado");
+    showToast("Backup exportado");
   });
 
   els.inputImportJson.addEventListener("change", async (e) => {
@@ -1199,7 +1059,7 @@ function bindEvents() {
     try {
       const parsed = JSON.parse(await file.text());
       if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
-        throw new Error("Arquivo de backup inválido.");
+        throw new Error("Backup inválido.");
       }
       appState = parsed;
       saveState(appState);
@@ -1207,19 +1067,16 @@ function bindEvents() {
       renderHeaderProfile();
       renderCategoryStrip();
       renderProfileView();
-      showToast("Backup restaurado com sucesso");
+      showToast("Backup restaurado");
       refreshFeeds(false);
     } catch (err) {
-      showToast(err.message || "Erro ao importar JSON");
+      showToast(err.message || "Erro ao importar");
     } finally {
       e.target.value = "";
     }
   });
 }
 
-// --------------------------------------------------------------------------
-// Bootstrap
-// --------------------------------------------------------------------------
 function init() {
   formatEditionDate();
   applyAppearance();
