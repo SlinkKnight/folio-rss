@@ -3,8 +3,8 @@ import {
   formatAgeShort,
   normalizeText,
   rankClusters,
-} from "./algorithm.js?v=6";
-import { exportProfileToOpml, parseOpml } from "./opml.js?v=6";
+} from "./algorithm.js?v=9";
+import { exportProfileToOpml, parseOpml } from "./opml.js?v=9";
 import {
   getActiveProfile,
   loadFeedCache,
@@ -15,7 +15,7 @@ import {
   saveState,
   setItemFeedback,
   toggleSaveItem,
-} from "./store.js?v=6";
+} from "./store.js?v=9";
 
 // Runtime state
 let appState = loadState();

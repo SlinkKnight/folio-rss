@@ -148,6 +148,26 @@ export function createProfile(name, sources = [], boostKeywords = []) {
   };
 }
 
+export const DEFAULT_MUTE_KEYWORDS = [
+  "mega da virada",
+  "mega-sena",
+  "mega sena",
+  "lotofácil",
+  "lotomania",
+  "quina",
+  "timemania",
+  "dupla sena",
+  "loteca",
+  "dia de sorte",
+  "super sete",
+  "loteria",
+  "loterias",
+  "lotérica",
+  "lotéricas",
+  "bolão",
+  "bolões",
+];
+
 function createInitialState() {
   const localProfile = createProfile(
     "Meu Perfil",
@@ -155,9 +175,10 @@ function createInitialState() {
     ["inteligência artificial", "economia", "brasil"],
   );
   localProfile.id = "prof-local";
+  localProfile.muteKeywords = [...DEFAULT_MUTE_KEYWORDS];
 
   return {
-    version: 2,
+    version: 3,
     activeProfileId: localProfile.id,
     settings: {
       theme: "paper-white",
@@ -183,6 +204,7 @@ export function loadState() {
       saveState(initial);
       return initial;
     }
+    let dirty = false;
     // Enforce single profile per machine: keep only the active profile
     if (parsed.profiles.length > 1) {
       const active =
@@ -190,9 +212,22 @@ export function loadState() {
         parsed.profiles[0];
       parsed.profiles = [active];
       parsed.activeProfileId = active.id;
-      parsed.version = 2;
-      saveState(parsed);
+      dirty = true;
     }
+    // Migrate v1/v2 -> v3: add default lottery mute keywords once
+    if ((parsed.version || 1) < 3) {
+      const profile = parsed.profiles[0];
+      const existing = new Set((profile.muteKeywords || []).map((k) => k.toLowerCase()));
+      profile.muteKeywords = [...(profile.muteKeywords || [])];
+      for (const kw of DEFAULT_MUTE_KEYWORDS) {
+        if (!existing.has(kw.toLowerCase())) {
+          profile.muteKeywords.push(kw);
+        }
+      }
+      parsed.version = 3;
+      dirty = true;
+    }
+    if (dirty) saveState(parsed);
     return parsed;
   } catch {
     return createInitialState();
