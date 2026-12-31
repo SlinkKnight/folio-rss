@@ -3,8 +3,8 @@ import {
   formatAgeShort,
   normalizeText,
   rankClusters,
-} from "./algorithm.js";
-import { exportProfileToOpml, parseOpml } from "./opml.js";
+} from "./algorithm.js?v=5";
+import { exportProfileToOpml, parseOpml } from "./opml.js?v=5";
 import {
   createProfile,
   DEFAULT_SOURCES_MAIN,
@@ -16,7 +16,7 @@ import {
   saveState,
   setItemFeedback,
   toggleSaveItem,
-} from "./store.js";
+} from "./store.js?v=5";
 
 // Runtime state
 let appState = loadState();
@@ -205,6 +205,75 @@ function renderCategoryStrip() {
 // --------------------------------------------------------------------------
 // Feed Fetching & Ranking
 // --------------------------------------------------------------------------
+function parseFeedXmlClient(xmlText, feedUrl) {
+  const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+  const isAtom = doc.querySelectorAll("entry").length > 0;
+  const nodes = Array.from(doc.querySelectorAll(isAtom ? "entry" : "item")).slice(0, 30);
+  const items = [];
+  for (const el of nodes) {
+    const title = (el.querySelector("title")?.textContent || "").trim();
+    if (!title) continue;
+    let link = feedUrl;
+    if (isAtom) {
+      const alt = el.querySelector('link[rel="alternate"]') || el.querySelector("link");
+      link = alt?.getAttribute("href") || feedUrl;
+    } else {
+      link = (el.querySelector("link")?.textContent || "").trim() || feedUrl;
+    }
+    const rawDesc =
+      el.querySelector("description, summary, content")?.textContent || "";
+    const temp = document.createElement("div");
+    temp.innerHTML = rawDesc;
+    const summary = (temp.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    const imgEl = temp.querySelector("img");
+    const mediaEl = el.querySelector("enclosure[url], content[url], thumbnail[url]");
+    const image = mediaEl?.getAttribute("url") || imgEl?.getAttribute("src") || null;
+    const rawDate =
+      el.querySelector("pubDate, published, updated")?.textContent?.trim() || null;
+    const parsedDate = rawDate && !Number.isNaN(Date.parse(rawDate))
+      ? new Date(Date.parse(rawDate)).toISOString()
+      : null;
+    items.push({
+      id: `${feedUrl}|${link}|${title}`.slice(0, 120),
+      title,
+      link,
+      summary,
+      publishedAt: parsedDate,
+      author: null,
+      image,
+      categories: [],
+    });
+  }
+  return { title: new URL(feedUrl).hostname, items };
+}
+
+async function fetchViaPublicFallback(sources) {
+  let okCount = 0;
+  await Promise.all(
+    sources.map(async (src) => {
+      try {
+        const res = await fetch(
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(src.url)}`,
+        );
+        if (!res.ok) return;
+        const xml = await res.text();
+        const feed = parseFeedXmlClient(xml, src.url);
+        if (feed.items.length > 0) {
+          okCount++;
+          feedCache[src.url] = {
+            fetchedAt: new Date().toISOString(),
+            title: feed.title,
+            items: feed.items,
+          };
+        }
+      } catch {
+        // Ignore individual feed failure
+      }
+    }),
+  );
+  return okCount;
+}
+
 async function refreshFeeds(forceRefresh = false) {
   const profile = getActiveProfile(appState);
   const activeSources = profile.sources.filter((s) => s.enabled);
@@ -233,7 +302,10 @@ async function refreshFeeds(forceRefresh = false) {
       }),
     });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("application/json")) {
+      throw new Error(`HTTP ${res.status}`);
+    }
 
     const data = await res.json();
     let okCount = 0;
@@ -255,14 +327,15 @@ async function refreshFeeds(forceRefresh = false) {
     setStatus("");
     if (forceRefresh) showToast(`Atualizado (${okCount} fontes)`);
   } catch {
-    // Fallback to individual GET /api/rss requests in case POST is blocked
+    // Fallback 1: individual GET /api/rss
     try {
       const settled = await Promise.all(
         activeSources.map(async (src) => {
           const r = await fetch(
             `/api/rss?url=${encodeURIComponent(src.url)}${forceRefresh ? "&refresh=1" : ""}`,
           );
-          if (!r.ok) return null;
+          const ct = r.headers.get("content-type") || "";
+          if (!r.ok || !ct.includes("application/json")) return null;
           return r.json();
         }),
       );
@@ -286,7 +359,14 @@ async function refreshFeeds(forceRefresh = false) {
         return;
       }
     } catch {
-      // Ignore fallback error and use cached items silently
+      // Proceed to Fallback 2
+    }
+
+    // Fallback 2: free public CORS proxy + client XML parser (works even on static Pages)
+    const fallbackOk = await fetchViaPublicFallback(activeSources);
+    if (fallbackOk > 0) {
+      saveFeedCache(feedCache);
+      if (forceRefresh) showToast(`Atualizado (${fallbackOk} fontes)`);
     }
     recomputeRanking();
     renderFeed();

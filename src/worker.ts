@@ -380,14 +380,11 @@ export default {
     if (request.method === "GET" || request.method === "HEAD") {
       const asset = STATIC_ASSETS[url.pathname] ?? STATIC_ASSETS["/"];
       if (asset) {
-        const isHtml = asset.contentType.startsWith("text/html");
         return new Response(request.method === "HEAD" ? null : asset.body, {
           status: 200,
           headers: {
             "Content-Type": asset.contentType,
-            "Cache-Control": isHtml
-              ? "public, max-age=60"
-              : "public, max-age=3600",
+            "Cache-Control": "public, max-age=0, must-revalidate",
             "X-Content-Type-Options": "nosniff",
           },
         });
